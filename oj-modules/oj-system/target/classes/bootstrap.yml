@@ -1,7 +1,0 @@
-server:
-  port: 9201
-# Spring
-spring:
-  application:
-  # 应用名称
-    name: oj-system
