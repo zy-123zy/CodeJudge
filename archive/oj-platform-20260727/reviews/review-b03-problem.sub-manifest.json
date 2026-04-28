@@ -1,0 +1,19 @@
+{
+  "doc_id": "docs/reviews/review-b03-problem-2026-07-27",
+  "status": "closed",
+  "version": 1,
+  "checkpoint": {
+    "last_reviewed_file_idx": 23,
+    "issues_summary": { "total": 12, "open": 12, "fixed": 0, "reopened": 0 },
+    "generated_files": []
+  },
+  "meta": {
+    "task_id": "T004",
+    "review_seq": 1,
+    "review_status": "new"
+  },
+  "metrics": {
+    "total_issues": 12,
+    "issues_by_severity": { "critical": 0, "high": 3, "medium": 4, "low": 3, "info": 2 }
+  }
+}

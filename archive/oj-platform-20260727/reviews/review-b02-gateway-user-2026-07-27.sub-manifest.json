@@ -1,0 +1,18 @@
+{
+  "doc_id": "docs/reviews/review-b02-gateway-user-2026-07-27",
+  "status": "new",
+  "version": 1,
+  "checkpoint": {
+    "last_reviewed_file_idx": 38,
+    "issues_summary": { "total": 10, "open": 10, "fixed": 0, "reopened": 0 }
+  },
+  "meta": {
+    "task_id": "B02",
+    "review_seq": 1,
+    "review_status": "new"
+  },
+  "metrics": {
+    "total_issues": 10,
+    "issues_by_severity": { "critical": 2, "high": 1, "medium": 1, "low": 6 }
+  }
+}

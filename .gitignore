@@ -1,0 +1,25 @@
+# Environment
+.env
+
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+target/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker volumes (local dev data)
+mysql-data/
+redis-data/
+es-data/
+nacos-data/
+rabbitmq-data/

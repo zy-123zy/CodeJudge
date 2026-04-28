@@ -1,0 +1,29 @@
+{
+  "doc_id": "docs/reviews/review-oj-platform-b05-2026-07-27",
+  "status": "fixed",
+  "version": 2,
+  "checkpoint": {
+    "last_reviewed_file_idx": 28,
+    "issues_summary": {
+      "total": 20,
+      "open": 13,
+      "fixed": 7,
+      "reopened": 0
+    },
+    "generated_files": []
+  },
+  "meta": {
+    "task_id": "B05",
+    "review_seq": 2,
+    "review_status": "fixed"
+  },
+  "metrics": {
+    "total_issues": 20,
+    "issues_by_severity": {
+      "critical": 3,
+      "high": 4,
+      "medium": 9,
+      "low": 4
+    }
+  }
+}

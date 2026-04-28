@@ -1,0 +1,18 @@
+{
+  "doc_id": "openspec/changes/oj-platform/boundaries",
+  "status": "approved",
+  "version": 1,
+  "checkpoint": {},
+  "meta": {
+    "tasks_defined": 11,
+    "global_criteria": [
+      "所有接口须通过对应单元测试",
+      "代码覆盖率 >= 80%",
+      "所有模块编译通过",
+      "判题核心链路端到端通过",
+      "搜索可查到新建题目 < 3s",
+      "前端所有页面路由可正常访问"
+    ]
+  },
+  "metrics": {}
+}

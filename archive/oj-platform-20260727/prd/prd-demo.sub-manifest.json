@@ -1,0 +1,27 @@
+{
+  "doc_id": "docs/prd/prd-demo",
+  "status": "confirmed",
+  "version": 2,
+  "checkpoint": {},
+  "meta": {
+    "confirm_rounds": 2,
+    "questions_total": 12,
+    "questions_resolved": 12,
+    "open_questions": [
+      { "id": "Q-001", "title": "用户角色：普通用户+管理员2种角色，不做RBAC细分", "category": "功能范围", "status": "resolved", "resolved_in_round": 2 },
+      { "id": "Q-002", "title": "题单类型：保留4种（专题训练/面试高频/秋招冲刺/每日一题）", "category": "功能范围", "status": "resolved", "resolved_in_round": 2 },
+      { "id": "Q-003", "title": "判题语言：Java+C+++Python3，3种起步，后续按需扩展", "category": "功能范围", "status": "resolved", "resolved_in_round": 2 },
+      { "id": "Q-004", "title": "oj-friend模块：保留骨架，优先核心判题+题单+搜索", "category": "功能范围", "status": "resolved", "resolved_in_round": 2 },
+      { "id": "Q-005", "title": "管理后台：同前端角色区分菜单，不做独立SPA", "category": "功能范围", "status": "resolved", "resolved_in_round": 2 },
+      { "id": "Q-006", "title": "竞赛功能：本次不做，标注后续扩展", "category": "功能范围", "status": "resolved", "resolved_in_round": 2 },
+      { "id": "Q-007", "title": "前端技术选型：Vue3（秋招市场主流）", "category": "技术选型", "status": "resolved", "resolved_in_round": 2 },
+      { "id": "Q-008", "title": "代码编辑器：Monaco Editor（VS Code内核，更专业）", "category": "交互流程", "status": "resolved", "resolved_in_round": 2 },
+      { "id": "Q-009", "title": "实时通知：WebSocket实时推送判题结果", "category": "交互流程", "status": "resolved", "resolved_in_round": 2 },
+      { "id": "Q-010", "title": "题目数据来源：先准备示例题+支持手动录入，后续可扩展", "category": "数据字段", "status": "resolved", "resolved_in_round": 2 },
+      { "id": "Q-011", "title": "OSS使用范围：头像/题目配图/题单封面/用例文件，全部覆盖", "category": "功能范围", "status": "resolved", "resolved_in_round": 2 },
+      { "id": "Q-012", "title": "Docker环境：自行构建判题镜像，开发机已有Docker环境", "category": "边界与异常", "status": "resolved", "resolved_in_round": 2 }
+    ],
+    "prototype_link": "docs/prototypes/h-oj.html"
+  },
+  "metrics": {}
+}

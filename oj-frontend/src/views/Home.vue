@@ -1,0 +1,289 @@
+<template>
+  <Layout>
+    <div class="home-page">
+      <!-- Hero / Search -->
+      <section class="hero-section">
+        <h1 class="hero-title">H-OJ 在线判题平台</h1>
+        <p class="hero-desc">提升编程能力，挑战算法极限</p>
+        <div class="hero-search">
+          <n-input
+            v-model:value="searchKeyword"
+            size="large"
+            placeholder="搜索题目、题单..."
+            clearable
+            @keydown.enter="goSearch"
+          >
+            <template #prefix>
+              <n-icon :size="20"><SearchOutline /></n-icon>
+            </template>
+          </n-input>
+          <n-button type="primary" size="large" @click="goSearch">搜索</n-button>
+        </div>
+      </section>
+
+      <!-- Hot Problem Lists -->
+      <section class="section">
+        <div class="section-header">
+          <h2 class="section-title">热门题单</h2>
+          <router-link to="/problem-lists" class="section-more">查看全部 →</router-link>
+        </div>
+        <div class="problem-list-grid" v-if="hotProblemLists.length > 0">
+          <div
+            v-for="item in hotProblemLists"
+            :key="item.id"
+            class="problem-list-card card"
+            @click="$router.push(`/problem-list/${item.id}`)"
+          >
+            <div class="card-cover" :style="{ backgroundImage: item.coverUrl ? `url(${item.coverUrl})` : undefined }">
+              <span v-if="!item.coverUrl" class="card-cover-placeholder">{{ item.name?.charAt(0) }}</span>
+            </div>
+            <div class="card-body">
+              <h3 class="card-name">{{ item.name }}</h3>
+              <p class="card-desc">{{ item.description?.slice(0, 60) }}{{ item.description?.length > 60 ? '...' : '' }}</p>
+              <div class="card-meta">
+                <n-tag :bordered="false" size="small" :type="typeColor(item.type)">{{ typeLabel(item.type) }}</n-tag>
+                <span class="card-count">{{ item.completeCount || 0 }} 人完成</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <n-empty v-else description="暂无热门题单" />
+      </section>
+
+      <!-- Hot Problems Top 10 -->
+      <section class="section">
+        <div class="section-header">
+          <h2 class="section-title">热门题目 Top10</h2>
+          <router-link to="/problems" class="section-more">查看全部 →</router-link>
+        </div>
+        <n-data-table
+          :columns="problemColumns"
+          :data="hotProblems"
+          :bordered="false"
+          :single-line="false"
+          v-if="hotProblems.length > 0"
+        />
+        <n-empty v-else description="暂无热门题目" />
+      </section>
+
+      <!-- Leaderboard Top 5 Preview -->
+      <section class="section">
+        <div class="section-header">
+          <h2 class="section-title">排行榜预览</h2>
+          <router-link to="/leaderboard" class="section-more">查看完整排行 →</router-link>
+        </div>
+        <n-data-table
+          :columns="rankColumns"
+          :data="topRankUsers"
+          :bordered="false"
+          :single-line="false"
+          v-if="topRankUsers.length > 0"
+        />
+        <n-empty v-else description="暂无排行数据" />
+      </section>
+    </div>
+  </Layout>
+</template>
+
+<script setup lang="ts">
+import { ref, onMounted, h } from 'vue';
+import { useRouter } from 'vue-router';
+import { NInput, NIcon, NButton, NTag, NDataTable, NEmpty, type DataTableColumn } from 'naive-ui';
+import { SearchOutline } from '@vicons/ionicons5';
+import Layout from '@/components/Layout.vue';
+import { get } from '@/utils/request';
+
+const router = useRouter();
+const searchKeyword = ref('');
+
+const hotProblemLists = ref<any[]>([]);
+const hotProblems = ref<any[]>([]);
+const topRankUsers = ref<any[]>([]);
+
+function typeColor(type: string) {
+  const map: Record<string, 'info' | 'success' | 'warning' | 'error'> = {
+    topic: 'info',
+    interview: 'warning',
+    sprint: 'success',
+    daily: 'error',
+  };
+  return map[type] || 'info';
+}
+
+function typeLabel(type: string) {
+  const map: Record<string, string> = {
+    topic: '专题',
+    interview: '面试',
+    sprint: '冲刺',
+    daily: '每日',
+  };
+  return map[type] || type;
+}
+
+const problemColumns: DataTableColumn[] = [
+  { title: '题目标题', key: 'title', ellipsis: { tooltip: true } },
+  {
+    title: '难度',
+    key: 'difficulty',
+    width: 80,
+    render(row: any) {
+      const labels: Record<string, string> = { easy: '简单', medium: '中等', hard: '困难' };
+      return h(NTag, { bordered: false, size: 'small', type: row.difficulty === 'easy' ? 'success' : row.difficulty === 'medium' ? 'warning' : 'error' }, { default: () => labels[row.difficulty] || row.difficulty });
+    },
+  },
+  {
+    title: '通过率',
+    key: 'passRate',
+    width: 100,
+    render(row: any) {
+      const rate = row.submitCount > 0 ? ((row.passCount / row.submitCount) * 100).toFixed(1) : '0';
+      return `${rate}%`;
+    },
+  },
+];
+
+const rankColumns: DataTableColumn[] = [
+  { title: '排名', key: 'rank', width: 60 },
+  { title: '用户', key: 'nickname' },
+  { title: '通过数', key: 'passCount', width: 80 },
+];
+
+function goSearch() {
+  const kw = searchKeyword.value.trim();
+  if (kw) {
+    router.push({ path: '/problems', query: { keyword: kw } });
+  }
+}
+
+onMounted(async () => {
+  try {
+    const [problemLists, problems, leaderboard] = await Promise.all([
+      get<any[]>('/problem-list/hot'),
+      get<any>('/problem/list?page=1&size=10&orderBy=submitCount&orderDir=DESC').then((r: any) => r?.records || []),
+      get<any[]>('/leaderboard'),
+    ]);
+    hotProblemLists.value = problemLists || [];
+    hotProblems.value = problems || [];
+    topRankUsers.value = (leaderboard || []).slice(0, 5);
+  } catch {
+    // Silently handle errors
+  }
+});
+</script>
+
+<style scoped>
+.home-page {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.hero-section {
+  text-align: center;
+  padding: 48px 24px 40px;
+}
+
+.hero-title {
+  font-size: var(--font-size-xxl);
+  font-weight: 700;
+  color: var(--color-text-primary);
+  margin-bottom: 8px;
+}
+
+.hero-desc {
+  font-size: var(--font-size-md);
+  color: var(--color-text-secondary);
+  margin-bottom: 28px;
+}
+
+.hero-search {
+  display: flex;
+  gap: 12px;
+  max-width: 540px;
+  margin: 0 auto;
+}
+
+.hero-search .n-input {
+  flex: 1;
+}
+
+.section {
+  margin-bottom: 36px;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.section-title {
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+}
+
+.section-more {
+  font-size: var(--font-size-sm);
+  color: var(--color-primary);
+}
+
+.problem-list-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.problem-list-card {
+  cursor: pointer;
+  padding: 0;
+  overflow: hidden;
+  transition: transform 0.2s;
+}
+
+.problem-list-card:hover {
+  transform: translateY(-2px);
+}
+
+.card-cover {
+  height: 100px;
+  background: var(--color-primary-light);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-size: cover;
+  background-position: center;
+}
+
+.card-cover-placeholder {
+  font-size: 36px;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.card-body {
+  padding: 14px;
+}
+
+.card-name {
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.card-desc {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  margin-bottom: 10px;
+}
+
+.card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.card-count {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+</style>

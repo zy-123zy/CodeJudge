@@ -1,0 +1,27 @@
+{
+  "doc_id": "docs/steps/oj-platform/T010-05-admin-pages",
+  "status": "completed",
+  "version": 1,
+  "checkpoint": {
+    "last_completed_todo_idx": 3,
+    "generated_files": [
+      "oj-frontend/src/views/admin/ProblemManage.vue",
+      "oj-frontend/src/views/admin/ProblemListManage.vue",
+      "oj-frontend/src/views/admin/TagManage.vue",
+      "oj-frontend/src/views/admin/UserManage.vue"
+    ]
+  },
+  "meta": {
+    "task_id": "T010",
+    "step_index": 5,
+    "step_name": "管理后台页面",
+    "developer": "DEV-01",
+    "todo_completion": { "total": 4, "completed": 4 }
+  },
+  "metrics": {
+    "actual_files_added": 4,
+    "actual_lines_added": 370,
+    "unit_tests_count": 0,
+    "unit_test_coverage_pct": 0
+  }
+}

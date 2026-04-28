@@ -1,0 +1,12 @@
+{
+  "doc_id": "openspec/changes/oj-platform/design",
+  "status": "approved",
+  "version": 1,
+  "checkpoint": {},
+  "meta": {
+    "tech_decisions": ["JWT+Redis", "MyBatis-Plus 3.5.5", "fastjson2", "xxl-job 2.4.0", "Spring Cloud Gateway", "docker-java 3.3.4", "ES+IK分词", "SpringDoc OpenAPI 2.2.0"],
+    "modules_count": 9,
+    "risks_registered": 7
+  },
+  "metrics": {}
+}

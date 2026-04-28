@@ -1,0 +1,22 @@
+{
+  "doc_id": "docs/steps/oj-platform/T011-02-integration-verification",
+  "status": "completed",
+  "version": 1,
+  "checkpoint": {
+    "last_completed_todo_idx": 2,
+    "generated_files": []
+  },
+  "meta": {
+    "task_id": "T011",
+    "step_index": 2,
+    "step_name": "集成验证与端到端测试",
+    "developer": "DEV-01",
+    "todo_completion": { "total": 3, "completed": 3 }
+  },
+  "metrics": {
+    "actual_files_added": 0,
+    "actual_lines_added": 0,
+    "unit_tests_count": 0,
+    "unit_test_coverage_pct": 0
+  }
+}

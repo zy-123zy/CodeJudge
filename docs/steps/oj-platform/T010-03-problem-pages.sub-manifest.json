@@ -1,0 +1,31 @@
+{
+  "doc_id": "docs/steps/oj-platform/T010-03-problem-pages",
+  "status": "completed",
+  "version": 1,
+  "checkpoint": {
+    "last_completed_todo_idx": 3,
+    "generated_files": [
+      "oj-frontend/src/views/ProblemList.vue",
+      "oj-frontend/src/views/ProblemDetail.vue",
+      "oj-frontend/src/api/problem.ts",
+      "oj-frontend/src/components/MonacoEditor.vue",
+      "oj-frontend/src/components/JudgeResultPanel.vue",
+      "oj-frontend/src/components/TagTree.vue",
+      "oj-frontend/src/components/SearchBar.vue",
+      "oj-frontend/src/components/ProblemTable.vue"
+    ]
+  },
+  "meta": {
+    "task_id": "T010",
+    "step_index": 3,
+    "step_name": "题目列表与题目详情页",
+    "developer": "DEV-01",
+    "todo_completion": { "total": 4, "completed": 4 }
+  },
+  "metrics": {
+    "actual_files_added": 8,
+    "actual_lines_added": 480,
+    "unit_tests_count": 0,
+    "unit_test_coverage_pct": 0
+  }
+}
