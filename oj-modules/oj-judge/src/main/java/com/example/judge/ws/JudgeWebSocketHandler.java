@@ -1,5 +1,6 @@
 package com.example.judge.ws;
 
+import com.example.common.core.constant.Constants;
 import com.example.common.security.util.JwtUtil;
 import com.example.judge.entity.Submission;
 import com.example.judge.mapper.SubmissionMapper;
@@ -60,12 +61,31 @@ public class JudgeWebSocketHandler extends TextWebSocketHandler {
             return;
         }
 
-        // 从查询参数提取 token 并验证 JWT
-        String query = uri.getQuery();
-        String token = extractQueryParam(query, "token");
-        if (token == null || !JwtUtil.validateToken(token)) {
+        // ISSUES-001：握手时浏览器无法携带 Authorization 头，token 通过握手后首条消息发送。
+        // 此处暂不校验 token，待 handleAuthMessage 收到 {type:auth, token} 后再鉴权并绑定连接。
+        // 为防止未鉴权连接长期占用，仅做轻量登记，真正加入推送池在鉴权通过后。
+        log.info("WebSocket 连接建立（待鉴权）, submissionId={}, sessionId={}", submissionId, session.getId());
+    }
+
+    /**
+     * 处理首条鉴权消息 {type:"auth", token:"xxx"}，校验通过后将连接加入推送池。
+     */
+    private void handleAuthMessage(WebSocketSession session, String token, String submissionId) {
+        if (token != null) {
+            token = token.trim();
+            if (token.startsWith(Constants.TOKEN_PREFIX)) {
+                token = token.substring(Constants.TOKEN_PREFIX.length()).trim();
+            }
+        }
+        if (token == null || token.isEmpty() || !JwtUtil.validateToken(token)) {
             log.warn("WebSocket 连接 JWT 验证失败, submissionId={}", submissionId);
-            session.close(CloseStatus.POLICY_VIOLATION);
+            log.warn("JWT token prefix: {}", token != null && token.length() > 30 ? token.substring(0, 30) + "..." : token);
+            try { JwtUtil.parseToken(token); } catch (Exception ex) { log.warn("JWT parse error: {}", ex.toString()); }
+            try {
+                session.close(CloseStatus.POLICY_VIOLATION);
+            } catch (Exception e) {
+                log.warn("关闭未鉴权 WebSocket 连接失败, sessionId={}", session.getId());
+            }
             return;
         }
 
@@ -74,13 +94,21 @@ public class JudgeWebSocketHandler extends TextWebSocketHandler {
         Submission submission = submissionMapper.selectById(submissionId);
         if (submission == null) {
             log.warn("WebSocket 连接目标 submission 不存在, submissionId={}", submissionId);
-            session.close(new CloseStatus(CloseStatus.SERVER_ERROR.getCode(), "Submission not found"));
+            try {
+                session.close(new CloseStatus(CloseStatus.SERVER_ERROR.getCode(), "Submission not found"));
+            } catch (Exception e) {
+                log.warn("关闭 WebSocket 连接失败, sessionId={}", session.getId());
+            }
             return;
         }
         if (!tokenUserId.equals(submission.getUserId())) {
             log.warn("WebSocket 连接用户归属校验失败: token user={}, submission owner={}, submissionId={}",
                     tokenUserId, submission.getUserId(), submissionId);
-            session.close(CloseStatus.POLICY_VIOLATION);
+            try {
+                session.close(CloseStatus.POLICY_VIOLATION);
+            } catch (Exception e) {
+                log.warn("关闭 WebSocket 连接失败, sessionId={}", session.getId());
+            }
             return;
         }
 
@@ -103,7 +131,7 @@ public class JudgeWebSocketHandler extends TextWebSocketHandler {
         subsSessions.add(session);
         sessionSubmissionMap.put(session.getId(), submissionId);
 
-        log.info("WebSocket 连接建立, submissionId={}, sessionId={}, connections={}",
+        log.info("WebSocket 鉴权成功并加入推送池, submissionId={}, sessionId={}, connections={}",
                 submissionId, session.getId(), subsSessions.size());
     }
 
@@ -113,7 +141,34 @@ public class JudgeWebSocketHandler extends TextWebSocketHandler {
         // 心跳处理
         if ("PING".equalsIgnoreCase(payload)) {
             session.sendMessage(new TextMessage("PONG"));
+            return;
         }
+
+        // 尝试解析为鉴权消息 {type:"auth", token:"xxx"}
+        try {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> data = objectMapper.readValue(payload, Map.class);
+            if ("auth".equals(data.get("type"))) {
+                String submissionId = extractSubmissionIdFromUri(session);
+                handleAuthMessage(session, (String) data.get("token"), submissionId);
+                return;
+            }
+        } catch (Exception ignored) {
+            // 非 JSON 消息，忽略
+        }
+    }
+
+    /**
+     * 从 session URI 提取 submissionId
+     */
+    private String extractSubmissionIdFromUri(WebSocketSession session) {
+        URI uri = session.getUri();
+        if (uri == null) {
+            return null;
+        }
+        String path = uri.getPath();
+        String[] segments = path.split("/");
+        return segments.length > 0 ? segments[segments.length - 1] : null;
     }
 
     @Override
@@ -167,22 +222,5 @@ public class JudgeWebSocketHandler extends TextWebSocketHandler {
         } catch (Exception e) {
             log.error("WebSocket 序列化/推送异常, submissionId={}", submissionId, e);
         }
-    }
-
-    /**
-     * 从查询字符串中提取参数值
-     */
-    private String extractQueryParam(String query, String paramName) {
-        if (query == null || query.isEmpty()) {
-            return null;
-        }
-        String[] pairs = query.split("&");
-        for (String pair : pairs) {
-            String[] kv = pair.split("=", 2);
-            if (kv.length == 2 && paramName.equals(kv[0])) {
-                return kv[1];
-            }
-        }
-        return null;
     }
 }

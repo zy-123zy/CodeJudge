@@ -1,13 +1,13 @@
 FROM python:3.10-slim
 
-# Install dependencies and create non-root user
-RUN pip install --no-cache-dir resource \
-    && adduser --disabled-password --gecos '' nobody
+# 创建判题工作目录并归属给非特权用户
+# （resource 是 Python 内置模块，无需 pip install；CONTAINER_WORKDIR=/judge）
+RUN mkdir -p /judge && chown nobody:nogroup /judge
 
-WORKDIR /app
+WORKDIR /judge
 
-# Set non-root user
+# 以非 root 用户运行用户代码（基础镜像已自带 nobody 用户，无需 adduser）
 USER nobody
 
-# Default command
+# 默认命令
 CMD ["/bin/bash"]

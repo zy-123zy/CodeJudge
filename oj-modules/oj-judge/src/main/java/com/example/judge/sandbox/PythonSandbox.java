@@ -9,7 +9,7 @@ import java.nio.file.Path;
  */
 public class PythonSandbox extends DockerSandbox {
 
-    private static final String IMAGE = "python:3.10-slim";
+    private static final String IMAGE = "oj-judge-python";
     private static final String SOURCE_FILE = "main.py";
 
     public PythonSandbox(DockerClient dockerClient) {

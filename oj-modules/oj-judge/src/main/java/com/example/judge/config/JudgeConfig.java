@@ -2,8 +2,9 @@ package com.example.judge.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.dockerjava.api.DockerClient;
-import com.github.dockerjava.core.DockerClientBuilder;
 import com.github.dockerjava.core.DefaultDockerClientConfig;
+import com.github.dockerjava.core.DockerClientBuilder;
+import com.github.dockerjava.netty.NettyDockerCmdExecFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -59,7 +60,14 @@ public class JudgeConfig {
             builder.withDockerHost(resolvedHost);
         }
 
-        return DockerClientBuilder.getInstance(builder.build()).build();
+        DefaultDockerClientConfig config = builder.build();
+
+        // 使用 Netty 传输（避免 Jersey 依赖 javax.ws.rs，Spring Boot 3.x 用 Jakarta EE）
+        NettyDockerCmdExecFactory cmdExecFactory = new NettyDockerCmdExecFactory();
+
+        return DockerClientBuilder.getInstance(config)
+                .withDockerCmdExecFactory(cmdExecFactory)
+                .build();
     }
 
     /**

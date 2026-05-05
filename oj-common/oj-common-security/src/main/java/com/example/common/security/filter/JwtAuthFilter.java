@@ -30,6 +30,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
+        // 如果 InternalTokenFilter 已经设置了鉴权（微服务间 Feign 调用），跳过 JWT 校验
+        if (SecurityContextHolder.getContext().getAuthentication() != null) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         String authHeader = request.getHeader(Constants.HEADER_AUTHORIZATION);
         HttpServletRequest requestToUse = request;
 

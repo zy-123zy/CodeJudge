@@ -60,7 +60,10 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
             "/api/search/",
             "/api/leaderboard/problem-list/",
             "/swagger-ui",
-            "/v3/api-docs"
+            "/v3/api-docs",
+            // WebSocket 握手放行：浏览器无法在 ws 握手时携带 Authorization 头，
+            // 鉴权由 oj-judge 的 JudgeWebSocketHandler 在握手后通过首条消息 token 完成
+            "/ws/"
     );
 
     @Override

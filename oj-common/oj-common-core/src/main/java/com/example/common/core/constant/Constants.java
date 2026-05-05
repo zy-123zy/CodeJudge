@@ -24,6 +24,9 @@ public final class Constants {
     /** 用户角色请求头（网关转发） */
     public static final String HEADER_USER_ROLE = "X-User-Role";
 
+    /** 内部服务调用鉴权 Token 请求头（微服务间 Feign 调用） */
+    public static final String HEADER_INTERNAL_TOKEN = "X-Internal-Token";
+
     /** 默认分页大小 */
     public static final int DEFAULT_PAGE_SIZE = 20;
 

@@ -41,8 +41,8 @@ public class JudgeServiceImpl implements JudgeService {
 
         Map<String, Object> result = new LinkedHashMap<>();
 
-        // Step 1: 更新状态为 running
-        submissionMapper.updateResult(submissionId, "running", null, null, null, null, null);
+        // Step 1: 更新状态为 running（保留插入时的 0 初值，避免触发 NOT NULL 约束）
+        submissionMapper.updateResult(submissionId, "running", 0, 0, 0, 0, null);
         log.info("判题开始, submissionId={}, problemId={}, language={}", submissionId, problemId, language);
 
         // Step 2: 获取题目详情 + 测试用例

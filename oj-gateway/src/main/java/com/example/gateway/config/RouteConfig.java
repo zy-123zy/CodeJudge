@@ -18,12 +18,12 @@ public class RouteConfig {
     @Bean
     public RouteLocator customRouteLocator(RouteLocatorBuilder builder) {
         return builder.routes()
-                // oj-system 服务路由
-                .route("oj-system", r -> r
-                        .path("/api/**")
+                // oj-judge WebSocket 路由（判题结果实时推送，WebFlux 原生支持 ws 转发）
+                .route("oj-judge-ws", r -> r
+                        .path("/ws/**")
                         .filters(f -> f.stripPrefix(0))
-                        .uri(SYSTEM_SERVICE))
-                // oj-judge 服务路由
+                        .uri(JUDGE_SERVICE))
+                // oj-judge 服务路由（具体路径优先匹配）
                 .route("oj-judge", r -> r
                         .path("/api/judge/**")
                         .filters(f -> f.stripPrefix(0))
@@ -33,6 +33,11 @@ public class RouteConfig {
                         .path("/api/job/**")
                         .filters(f -> f.stripPrefix(0))
                         .uri(JOB_SERVICE))
+                // oj-system 服务路由（通配路由放最后，兜底匹配）
+                .route("oj-system", r -> r
+                        .path("/api/**")
+                        .filters(f -> f.stripPrefix(0))
+                        .uri(SYSTEM_SERVICE))
                 .build();
     }
 }

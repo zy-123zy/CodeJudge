@@ -9,7 +9,7 @@ import java.nio.file.Path;
  */
 public class JavaSandbox extends DockerSandbox {
 
-    private static final String IMAGE = "openjdk:17-slim";
+    private static final String IMAGE = "oj-judge-java";
     private static final String SOURCE_FILE = "Main.java";
 
     public JavaSandbox(DockerClient dockerClient) {

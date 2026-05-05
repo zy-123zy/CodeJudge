@@ -1,0 +1,19 @@
+{  
+  \"doc_id\": \"docs/reviews/review-judge-module-2025-01-21\",  
+  \"status\": \"new\",  
+  \"version\": 1,  
+  \"checkpoint\": {  
+    \"last_reviewed_file_idx\": 19,  
+    \"issues_summary\": { \"total\": 18, \"open\": 18, \"fixed\": 0, \"reopened\": 0 },  
+    \"generated_files\": []  
+  },  
+  \"meta\": {  
+    \"task_id\": \"T002\",  
+    \"review_seq\": 1,  
+    \"review_status\": \"new\"  
+  },  
+  \"metrics\": {  
+    \"total_issues\": 18,  
+    \"issues_by_severity\": { \"critical\": 0, \"high\": 6, \"medium\": 8, \"low\": 4 }  
+  }  
+} 

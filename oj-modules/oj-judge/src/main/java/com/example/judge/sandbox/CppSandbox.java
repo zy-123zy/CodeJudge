@@ -9,7 +9,7 @@ import java.nio.file.Path;
  */
 public class CppSandbox extends DockerSandbox {
 
-    private static final String IMAGE = "gcc:11";
+    private static final String IMAGE = "oj-judge-cpp";
     private static final String SOURCE_FILE = "main.cpp";
 
     public CppSandbox(DockerClient dockerClient) {

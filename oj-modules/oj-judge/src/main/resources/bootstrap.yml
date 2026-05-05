@@ -18,3 +18,13 @@ spring:
         file-extension: yaml
         username: nacos
         password: nacos
+
+oj:
+  security:
+    internal-token: hoj-internal-secret-token
+
+jwt:
+  secret: hoj-jwt-secret-key-at-least-64-characters-long-for-hmac-sha256-signing-2026
+  expire-minutes: 720
+  header: Authorization
+  prefix: "Bearer "

@@ -29,6 +29,18 @@
             <groupId>com.github.docker-java</groupId>
             <artifactId>docker-java</artifactId>
             <version>3.3.4</version>
+            <exclusions>
+                <!-- 排除 Jersey 传输，改用 Netty（兼容 Spring Boot 3.x / Jakarta EE） -->
+                <exclusion>
+                    <groupId>com.github.docker-java</groupId>
+                    <artifactId>docker-java-transport-jersey</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>com.github.docker-java</groupId>
+            <artifactId>docker-java-transport-netty</artifactId>
+            <version>3.3.4</version>
         </dependency>
         <dependency>
             <groupId>org.example</groupId>

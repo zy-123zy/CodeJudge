@@ -184,46 +184,6 @@ public class ProblemController {
     }
 
     /**
-     * 获取题目判题所需完整信息（含测试用例，仅供判题机内部调用）
-     * <p>
-     * 安全说明：走 /internal 前缀，网关强制鉴权（不放入公开白名单），
-     * 防止测试用例（含预期输出）泄露给未授权用户。
-     * 直接返回 ProblemDTO（不经 R 包装），便于 Feign 反序列化。
-     */
-    @Operation(summary = "获取题目判题信息（内部接口）")
-    @GetMapping("/internal/problem/{id}/judge")
-    public com.example.api.dto.ProblemDTO getProblemForJudge(@PathVariable String id) {
-        Problem problem = problemService.getProblemById(id);
-        if (problem == null) {
-            return null;
-        }
-        List<TestCase> testCases = testCaseService.getTestCasesByProblemId(id);
-        List<String> problemListIds = problemListItemMapper.selectListIdsByProblemId(id);
-
-        // 将 TestCase 转换为 Feign 传输用的 Map 结构
-        List<Map<String, String>> testCaseMaps = testCases.stream()
-                .map(tc -> {
-                    Map<String, String> m = new java.util.LinkedHashMap<>();
-                    m.put("input", tc.getInput());
-                    m.put("expectedOutput", tc.getExpectedOutput());
-                    return m;
-                })
-                .toList();
-
-        return com.example.api.dto.ProblemDTO.builder()
-                .id(problem.getId())
-                .title(problem.getTitle())
-                .difficulty(problem.getDifficulty())
-                .timeLimit(problem.getTimeLimit())
-                .memoryLimit(problem.getMemoryLimit())
-                .passCount(problem.getPassCount())
-                .submitCount(problem.getSubmitCount())
-                .testCases(testCaseMaps)
-                .problemListIds(problemListIds)
-                .build();
-    }
-
-    /**
      * 批量上传测试用例（接收 OSS ZIP 文件 URL）
      */
     @Operation(summary = "批量上传测试用例")

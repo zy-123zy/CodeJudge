@@ -23,3 +23,20 @@ redis-data/
 es-data/
 nacos-data/
 rabbitmq-data/
+
+# AI assistant tooling (local, not part of project)
+.codebuddy/
+.zcode/
+.mcp.json
+
+# Local personal networking utilities
+proxy.js
+
+# Nacos local config (contains credentials)
+nacosconfig/
+
+# Log files
+*.log
+
+# Local config overrides (use Nacos)
+**/application-local.yml

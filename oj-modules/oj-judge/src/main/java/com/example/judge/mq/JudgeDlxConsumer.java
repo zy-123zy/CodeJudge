@@ -5,6 +5,7 @@ import com.example.judge.entity.Submission;
 import com.example.judge.mapper.SubmissionMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -83,7 +84,13 @@ public class JudgeDlxConsumer {
                 }
             }
         } catch (Exception e) {
-            log.error("死信兜底处理异常, submissionId={}", submissionId, e);
+            log.error("死信兜底处理异常 - 消息将被拒绝(不重入队), submissionId={}", submissionId, e);
+            // 抛出 AmqpRejectAndDontRequeueException 通知 RabbitMQ 拒绝此消息且不要 requeue。
+            // JUDGE_DLX_QUEUE 本身没有死信交换机，循环 requeue 会无限重试。
+            // 不使用 AmqpRejectAndDontRequeueException 时 Spring AMQP 会默认 auto-ack，
+            // 导致消息静默丢失且无法通过监控发现。
+            throw new AmqpRejectAndDontRequeueException(
+                    "DLX processing failed for submission " + submissionId, e);
         }
     }
 }

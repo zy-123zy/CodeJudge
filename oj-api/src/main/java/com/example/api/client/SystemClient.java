@@ -1,5 +1,6 @@
 package com.example.api.client;
 
+import com.example.api.config.InternalFeignConfig;
 import com.example.api.dto.ProblemDTO;
 import com.example.api.dto.ProblemListDTO;
 import com.example.api.fallback.SystemClientFallback;
@@ -16,7 +17,9 @@ import java.util.List;
  * <p>
  * 供 oj-judge / oj-gateway 等微服务远程调用 oj-system 内部接口
  */
-@FeignClient(name = "oj-system", path = "/api", fallback = SystemClientFallback.class)
+@FeignClient(name = "oj-system", path = "/api",
+        configuration = InternalFeignConfig.class,
+        fallback = SystemClientFallback.class)
 public interface SystemClient {
 
     /**
