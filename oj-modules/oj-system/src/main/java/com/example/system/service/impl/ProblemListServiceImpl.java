@@ -23,12 +23,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -74,10 +72,17 @@ public class ProblemListServiceImpl implements ProblemListService {
         problemList.setCompleteCount(0);
         problemListMapper.insert(problemList);
         log.info("题单创建成功, id={}, name={}", problemList.getId(), problemList.getName());
-        // 清除热门缓存
-        evictHotCache(problemList.getType());
-        // 异步发送 ES 同步消息
-        esSyncProducer.sendProblemListCreate(problemList.getId());
+
+        // 事务提交后再清除缓存 + 发送 ES 同步，避免事务回滚导致缓存/ES 脏数据
+        String listId = problemList.getId();
+        String listType = problemList.getType();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                evictHotCache(listType);
+                esSyncProducer.sendProblemListCreate(listId);
+            }
+        });
         return problemList;
     }
 
@@ -99,13 +104,20 @@ public class ProblemListServiceImpl implements ProblemListService {
 
         problemListMapper.updateById(existing);
         log.info("题单更新成功, id={}", id);
-        // 清除相关缓存
-        evictHotCache(existing.getType());
-        if (update.getType() != null && !update.getType().equals(originalType)) {
-            evictHotCache(originalType);
-        }
-        // 异步发送 ES 同步消息
-        esSyncProducer.sendProblemListUpdate(id);
+
+        // 事务提交后再清除缓存 + 发送 ES 同步
+        String finalType = existing.getType();
+        boolean typeChanged = update.getType() != null && !update.getType().equals(originalType);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                evictHotCache(finalType);
+                if (typeChanged) {
+                    evictHotCache(originalType);
+                }
+                esSyncProducer.sendProblemListUpdate(id);
+            }
+        });
         return existing;
     }
 
@@ -122,10 +134,16 @@ public class ProblemListServiceImpl implements ProblemListService {
         existing.setIsDeleted(Constants.IS_DELETED);
         problemListMapper.updateById(existing);
         log.info("题单软删除成功, id={}", id);
-        // 清除热门缓存
-        evictHotCache(existing.getType());
-        // 异步发送 ES 同步消息（软删除 → ES 删除）
-        esSyncProducer.sendProblemListDelete(id);
+
+        // 事务提交后再清除缓存 + 发送 ES 同步（软删除 → ES 删除）
+        String listType = existing.getType();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                evictHotCache(listType);
+                esSyncProducer.sendProblemListDelete(id);
+            }
+        });
     }
 
     // ======================== 浏览 ========================
@@ -214,9 +232,6 @@ public class ProblemListServiceImpl implements ProblemListService {
         }
 
         // 构建返回结构：每道题目附带 hasSolved 标记
-        int totalCount = items != null ? items.size() : 0;
-        int passedCount = 0;
-
         List<Map<String, Object>> problemDetails = new ArrayList<>();
         if (items != null) {
             for (ProblemListItem item : items) {
@@ -226,7 +241,6 @@ public class ProblemListServiceImpl implements ProblemListService {
                 }
 
                 boolean hasSolved = solvedProblemIds.contains(item.getProblemId());
-                if (hasSolved) passedCount++;
 
                 Map<String, Object> problemDetail = new java.util.LinkedHashMap<>();
                 problemDetail.put("problemId", problem.getId());
@@ -308,6 +322,72 @@ public class ProblemListServiceImpl implements ProblemListService {
             }
         }
         return problemDetails;
+    }
+
+    @Override
+    public Map<String, Object> getProblemListDetailAggregated(String listId, String userId) {
+        // 1. 加载题单基本信息
+        ProblemList problemList = problemListMapper.selectById(listId);
+        if (problemList == null || problemList.getIsDeleted() == Constants.IS_DELETED) {
+            throw new BusinessException(404, problemList == null ? "题单不存在" : "题单已删除");
+        }
+
+        // 2. 一次性加载排序好的题目列表项
+        List<ProblemListItem> items = problemListItemMapper.selectByListIdOrderBySort(listId);
+        int totalCount = items != null ? items.size() : 0;
+        problemList.setProblemCount(totalCount);
+
+        // 3. 批量加载所有题目（避免 N+1）
+        List<Map<String, Object>> problemDetails = new ArrayList<>();
+        int passedCount = 0;
+        Set<String> solvedProblemIds = Collections.emptySet();
+
+        if (items != null && !items.isEmpty()) {
+            List<String> problemIds = items.stream()
+                    .map(ProblemListItem::getProblemId)
+                    .collect(Collectors.toList());
+
+            // 批量查题目
+            List<Problem> problems = problemMapper.selectBatchIds(problemIds);
+            Map<String, Problem> problemMap = problems.stream()
+                    .filter(p -> p.getIsDeleted() != Constants.IS_DELETED)
+                    .collect(Collectors.toMap(Problem::getId, p -> p));
+
+            // 批量查已 AC 状态
+            if (userId != null) {
+                List<String> acceptedIds = submissionMapper.selectAcceptedProblemIds(userId, problemIds);
+                solvedProblemIds = new java.util.HashSet<>(acceptedIds);
+            }
+
+            // 4. 一次遍历构建 problems 列表 + 计算进度
+            for (ProblemListItem item : items) {
+                Problem problem = problemMap.get(item.getProblemId());
+                if (problem == null) continue; // 已删除的题目跳过
+
+                boolean hasSolved = solvedProblemIds.contains(item.getProblemId());
+                if (hasSolved) passedCount++;
+
+                Map<String, Object> detail = new LinkedHashMap<>();
+                detail.put("problemId", problem.getId());
+                detail.put("title", problem.getTitle());
+                detail.put("difficulty", problem.getDifficulty());
+                detail.put("sortOrder", item.getSortOrder());
+                detail.put("hasSolved", hasSolved);
+                problemDetails.add(detail);
+            }
+        }
+
+        // 5. 构建进度
+        Map<String, Object> progress = new LinkedHashMap<>();
+        progress.put("passedCount", passedCount);
+        progress.put("totalCount", totalCount);
+
+        // 6. 组装返回
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("problemList", problemList);
+        result.put("problems", problemDetails);
+        result.put("progress", progress);
+        return result;
     }
 
     // ======================== 收藏 ========================

@@ -1,6 +1,5 @@
 <template>
-  <Layout>
-    <div class="plb-page">
+  <div class="plb-page">
       <h1 class="page-title page-header">题单列表</h1>
 
       <!-- Category Tabs -->
@@ -55,13 +54,11 @@
         />
       </div>
     </div>
-  </Layout>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { NTabs, NTabPane, NTag, NButton, NPagination, NEmpty, useMessage } from 'naive-ui';
-import Layout from '@/components/Layout.vue';
 import { get, post, del } from '@/utils/request';
 import { useUserStore } from '@/store/user';
 

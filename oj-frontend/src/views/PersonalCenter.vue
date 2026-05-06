@@ -1,6 +1,5 @@
 <template>
-  <Layout>
-    <div class="personal-center">
+  <div class="personal-center">
       <h1 class="page-title page-header">个人中心</h1>
 
       <div class="pc-grid">
@@ -99,13 +98,11 @@
         </div>
       </div>
     </div>
-  </Layout>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, h } from 'vue';
 import { NAvatar, NForm, NFormItem, NInput, NButton, NDataTable, NSelect, NPagination, NTag, useMessage, type DataTableColumn } from 'naive-ui';
-import Layout from '@/components/Layout.vue';
 import { getUserInfo, updateUserInfo, uploadAvatar, getSubmissions, getUserStats } from '@/api/user';
 import { useUserStore } from '@/store/user';
 

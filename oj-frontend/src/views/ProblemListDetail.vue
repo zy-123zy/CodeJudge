@@ -1,6 +1,5 @@
 <template>
-  <Layout>
-    <div class="pld-page" v-if="problemList">
+  <div class="pld-page" v-if="problemList">
       <!-- Header -->
       <div class="pld-header card">
         <div class="pld-hd-left">
@@ -59,14 +58,12 @@
     <div v-else-if="loading" class="pld-loading">
       <n-spin size="large" />
     </div>
-  </Layout>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, h } from 'vue';
 import { useRoute } from 'vue-router';
 import { NTag, NButton, NDataTable, NEmpty, NSpin, useMessage, type DataTableColumn } from 'naive-ui';
-import Layout from '@/components/Layout.vue';
 import { get, post, del } from '@/utils/request';
 import { useUserStore } from '@/store/user';
 

@@ -33,7 +33,7 @@ import java.io.IOException;
  */
 @Tag(name = "用户信息", description = "个人信息查询修改、头像上传、做题记录与刷题统计")
 @RestController
-@RequestMapping("/user")
+@RequestMapping("/api/user")
 public class UserController {
 
     private static final Logger log = LoggerFactory.getLogger(UserController.class);

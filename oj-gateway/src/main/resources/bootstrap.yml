@@ -1,6 +1,13 @@
 server:
-  port: 9200
+  port: 8080
 spring:
+  main:
+    web-application-type: reactive
+    allow-bean-definition-overriding: true
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.mybatis.spring.boot.autoconfigure.MybatisAutoConfiguration
   application:
     name: oj-gateway
   profiles:
@@ -9,12 +16,12 @@ spring:
     nacos:
       discovery:
         namespace: 3ec50842-a66e-41b4-a39e-6321b7f9bd5d
-        server-addr: 172.27.254.204:8848
+        server-addr: 192.168.199.204:8848
         username: nacos
         password: nacos
       config:
         namespace: 3ec50842-a66e-41b4-a39e-6321b7f9bd5d
-        server-addr: 172.27.254.204:8848
+        server-addr: 192.168.199.204:8848
         file-extension: yaml
         username: nacos
         password: nacos

@@ -9,12 +9,12 @@ import com.example.system.dto.RegisterReq;
 public interface AuthService {
 
     /**
-     * 用户注册
+     * 用户注册（注册即登录，返回 JWT Token 和用户信息）
      *
      * @param req 注册请求（用户名/密码/昵称）
-     * @return 注册成功的用户简要信息
+     * @return 登录响应（Token + 用户信息）
      */
-    LoginResp.UserInfo register(RegisterReq req);
+    LoginResp register(RegisterReq req);
 
     /**
      * 用户登录
@@ -26,7 +26,7 @@ public interface AuthService {
     LoginResp login(String username, String password);
 
     /**
-     * 用户登出
+     * 用户登出：更新 Redis JWT session 版本，使旧 Token 立即失效
      *
      * @param userId 用户 ID
      */

@@ -1,6 +1,5 @@
 <template>
-  <Layout>
-    <div class="home-page">
+  <div class="home-page">
       <!-- Hero / Search -->
       <section class="hero-section">
         <h1 class="hero-title">H-OJ 在线判题平台</h1>
@@ -82,7 +81,6 @@
         <n-empty v-else description="暂无排行数据" />
       </section>
     </div>
-  </Layout>
 </template>
 
 <script setup lang="ts">
@@ -90,7 +88,6 @@ import { ref, onMounted, h } from 'vue';
 import { useRouter } from 'vue-router';
 import { NInput, NIcon, NButton, NTag, NDataTable, NEmpty, type DataTableColumn } from 'naive-ui';
 import { SearchOutline } from '@vicons/ionicons5';
-import Layout from '@/components/Layout.vue';
 import { get } from '@/utils/request';
 
 const router = useRouter();
@@ -121,7 +118,18 @@ function typeLabel(type: string) {
 }
 
 const problemColumns: DataTableColumn[] = [
-  { title: '题目标题', key: 'title', ellipsis: { tooltip: true } },
+  {
+    title: '题目标题',
+    key: 'title',
+    ellipsis: { tooltip: true },
+    render(row: any) {
+      return h('a', {
+        href: 'javascript:void(0)',
+        onClick: (e: Event) => { e.preventDefault(); router.push(`/problem/${row.id}`); },
+        style: { color: 'var(--color-primary)', fontWeight: '500' },
+      }, row.title);
+    },
+  },
   {
     title: '难度',
     key: 'difficulty',

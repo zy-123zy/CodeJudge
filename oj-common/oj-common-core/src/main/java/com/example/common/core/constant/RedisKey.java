@@ -9,9 +9,6 @@ public final class RedisKey {
         // 工具类禁止实例化
     }
 
-    /** 用户登录会话 */
-    public static final String SESSION = "session:";
-
     /** 题目详情缓存 */
     public static final String PROBLEM_DETAIL = "problem:detail:";
 
@@ -42,12 +39,8 @@ public final class RedisKey {
     /** 用户统计缓存 */
     public static final String USER_STATS = "user:stats:";
 
-    /**
-     * 构建 session key
-     */
-    public static String sessionKey(Object userId) {
-        return SESSION + userId;
-    }
+    /** JWT Session 版本（用于登出使旧 Token 失效） */
+    public static final String JWT_SESSION_VERSION = "jwt:session:version:";
 
     /**
      * 构建题目详情 key
@@ -75,5 +68,12 @@ public final class RedisKey {
      */
     public static String userStatsKey(Object userId) {
         return USER_STATS + userId;
+    }
+
+    /**
+     * 构建 JWT Session 版本 key
+     */
+    public static String jwtSessionVersionKey(Object userId) {
+        return JWT_SESSION_VERSION + userId;
     }
 }

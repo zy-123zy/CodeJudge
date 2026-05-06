@@ -42,7 +42,8 @@ public class RabbitMqConfig {
         Map<String, Object> args = new HashMap<>();
         args.put("x-dead-letter-exchange", MqExchange.DLX_EXCHANGE);
         args.put("x-dead-letter-routing-key", "judge.dlx");
-        args.put("x-message-ttl", 30 * 60 * 1000); // 30 分钟 TTL
+        // 不设置 x-message-ttl：TTL 策略由 JudgeConsumer 手动重试（最多 3 次）统一管理，
+        // 避免队列级 TTL 与手动重试机制冲突导致判题任务静默丢失。
         return new Queue(MqExchange.JUDGE_QUEUE, true, false, false, args);
     }
 

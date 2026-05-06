@@ -12,6 +12,8 @@ import org.slf4j.LoggerFactory;
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
 
+import com.github.dockerjava.api.model.Statistics;
+
 import java.io.Closeable;
 import java.io.File;
 import java.io.FileWriter;
@@ -41,7 +43,7 @@ public abstract class DockerSandbox {
     protected static final String CONTAINER_WORKDIR = "/judge";
 
     /** 额外缓冲时间（秒），用于编译步骤 */
-    protected static final long TIMEOUT_BUFFER = 2;
+    protected static final long TIMEOUT_BUFFER = 1;
 
     protected final DockerClient dockerClient;
 
@@ -139,10 +141,13 @@ public abstract class DockerSandbox {
                 if (timeUsed > maxTime) maxTime = timeUsed;
                 if (memUsed > maxMemory) maxMemory = memUsed;
 
-                // 判定结果
+                // 判定结果（优先级：TLE > MLE > RE > CE/WA）
                 if (exitCode == 124 || execResult.get("tle") == Boolean.TRUE) {
                     // 超时（timeout 命令返回 124 或被我们判定为 TLE）
                     results.add(buildResult(false, null, "Time Limit Exceeded", timeUsed, memUsed, "tle"));
+                } else if (execResult.get("mle") == Boolean.TRUE) {
+                    // 内存超限
+                    results.add(buildResult(false, null, "Memory Limit Exceeded", timeUsed, memUsed, "mle"));
                 } else if (exitCode != 0) {
                     // 运行时错误
                     String stderr = (String) execResult.getOrDefault("stderr", "Runtime Error");
@@ -201,8 +206,8 @@ public abstract class DockerSandbox {
                     .withPrivileged(false)
                     .withReadonlyRootfs(true);
 
-            // 使用 timeout 包装执行命令（timeLimitMs + 2s buffer）
-            int timeoutSeconds = timeLimitMs / 1000 + (int) TIMEOUT_BUFFER;
+            // 使用 timeout 包装执行命令（向上取整 + 1s buffer）
+            int timeoutSeconds = (int) Math.ceil((double) timeLimitMs / 1000) + (int) TIMEOUT_BUFFER;
             String[] wrappedCmd = buildTimeoutCommand(command, timeoutSeconds);
 
             CreateContainerResponse container = dockerClient.createContainerCmd(getImageName())
@@ -222,21 +227,16 @@ public abstract class DockerSandbox {
                     .exec(new ResultCallback.Adapter<>())
                     .awaitCompletion(timeoutSeconds + 5, TimeUnit.SECONDS);
 
-            // 时间测量：墙上时钟（优先），docker stats API 作为 future enhancement
-            // NOTE: docker-java statsCmd 在 3.3.4 中 CPU 统计字段命名有版本差异，
-            // 为实现稳健性当前使用墙上时钟并通过 Math.min 限制不超过题目时限。
+            // 时间测量：墙上时钟（真实耗时，不截断）
             long endTime = System.currentTimeMillis();
             int timeUsed = (int) (endTime - startTime);
 
-            // 限制 timeUsed 不超过题目的时间限制 + buffer
-            timeUsed = Math.min(timeUsed, timeLimitMs + 2000);
-
             if (!completed) {
                 result.put("tle", true);
-                result.put("timeUsed", timeLimitMs + 2000);
+                result.put("timeUsed", timeUsed);
                 result.put("exitCode", 124);
             } else {
-                result.put("timeUsed", Math.min(timeUsed, timeLimitMs));
+                result.put("timeUsed", timeUsed);
             }
 
             // 收集 stdout/stderr（通过 logs）
@@ -265,6 +265,42 @@ public abstract class DockerSandbox {
                 }
             } catch (Exception e) {
                 log.debug("读取容器状态异常: {}", e.getMessage());
+            }
+
+            // 内存测量：通过 docker stats 采样容器内存使用
+            // 在容器停止后但仍存在时采样，获取最终内存统计
+            try {
+                Statistics stats = dockerClient.statsCmd(containerId)
+                        .withNoStream(true)
+                        .exec(new ResultCallback.Adapter<Statistics>() {
+                            @Override
+                            public void onNext(Statistics statistics) {
+                                // 阻塞回调中直接使用
+                                throw new StatsCollectedException(statistics);
+                            }
+                        });
+                // statsCmd 是异步的，上面 onNext 会抛异常来传递结果
+            } catch (StatsCollectedException sce) {
+                Statistics stats = sce.getStats();
+                if (stats != null && stats.getMemoryStats() != null) {
+                    long usage = stats.getMemoryStats().getUsage() != null
+                            ? stats.getMemoryStats().getUsage() : 0L;
+                    // 计算 working set（RSS = total - cache），单位 bytes
+                    Long cache = stats.getMemoryStats().getStats() != null
+                            ? stats.getMemoryStats().getStats().get("cache") : null;
+                    long workingSet = cache != null ? usage - cache : usage;
+                    result.put("memoryUsed", workingSet / 1024); // bytes → KB
+                }
+            } catch (Exception e) {
+                log.debug("读取容器内存统计异常: {}", e.getMessage());
+            }
+
+            // MLE 判定：内存峰值超过题目限制且 exitCode 非零（OOM Kill 表现为非零退出）
+            // 注意：Docker 设了 memory limit，OOM 时容器被 kill（exitCode 137）
+            Object memUsedObj = result.get("memoryUsed");
+            long memUsedKb = memUsedObj instanceof Number ? ((Number) memUsedObj).longValue() : 0L;
+            if (memUsedKb > memoryLimitKb) {
+                result.put("mle", true);
             }
 
         } catch (Exception e) {
@@ -371,6 +407,23 @@ public abstract class DockerSandbox {
                         });
             } catch (IOException ignored) {
             }
+        }
+    }
+
+    /**
+     * 内部异常：用于从 docker stats 异步回调中同步传递 Statistics 对象。
+     * docker-java statsCmd 是异步的，通过在 onNext 中抛出此异常将结果传递到调用方。
+     */
+    private static class StatsCollectedException extends RuntimeException {
+        private final Statistics stats;
+
+        StatsCollectedException(Statistics stats) {
+            super("Stats collected");
+            this.stats = stats;
+        }
+
+        Statistics getStats() {
+            return stats;
         }
     }
 }

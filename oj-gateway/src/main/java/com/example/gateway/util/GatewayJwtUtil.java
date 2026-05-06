@@ -14,26 +14,45 @@ import java.nio.charset.StandardCharsets;
 /**
  * Gateway 侧 JWT 工具类（WebFlux 友好，不依赖 Servlet 版 oj-common-security）
  * 密钥、claim 命名规则与 oj-common-security JwtUtil 保持一致，保证对称加解密。
+ * <p>
+ * <b>必须显式配置 jwt.secret</b>，未配置或为空时启动直接失败（fail-fast），
+ * 避免使用公开默认密钥导致 Token 可被伪造。
  */
 @Component
 public final class GatewayJwtUtil {
 
-    private static final String DEFAULT_SECRET = "h-oj-jwt-secret-key-2024-summer-campus-recruitment-platform-64B";
-
-    private static volatile SecretKey secretKey = Keys.hmacShaKeyFor(
-            DEFAULT_SECRET.getBytes(StandardCharsets.UTF_8));
+    /** HMAC 签名密钥（volatile 保证 @Value setter 线程安全发布；未注入前为 null） */
+    private static volatile SecretKey secretKey = null;
 
     private GatewayJwtUtil() {
     }
 
-    @Value("${jwt.secret:h-oj-jwt-secret-key-2024-summer-campus-recruitment-platform-64B}")
+    /**
+     * 从配置注入 JWT 密钥。未配置或空字符串时抛异常，阻止应用以弱/默认密钥启动。
+     */
+    @Value("${jwt.secret:}")
     public void setJwtSecret(String secret) {
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException(
+                    "jwt.secret 未配置：必须通过 Nacos/环境变量显式提供 JWT 密钥，禁止使用默认密钥");
+        }
         secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * 获取已初始化的密钥，未注入则抛异常（fail-fast）。
+     */
+    private static SecretKey requireSecretKey() {
+        SecretKey key = secretKey;
+        if (key == null) {
+            throw new IllegalStateException("JWT 密钥尚未初始化：请配置 jwt.secret");
+        }
+        return key;
     }
 
     private static Claims parseToken(String token) {
         Jws<Claims> jws = Jwts.parser()
-                .verifyWith(secretKey)
+                .verifyWith(requireSecretKey())
                 .build()
                 .parseSignedClaims(token);
         return jws.getPayload();
@@ -56,5 +75,13 @@ public final class GatewayJwtUtil {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /**
+     * 从 Token 中获取 JWT session 版本号（用于网关端与 Redis 比对，实现登出）
+     */
+    public static String getJwtVersion(String token) {
+        Claims claims = parseToken(token);
+        return (String) claims.get("jwt_version");
     }
 }

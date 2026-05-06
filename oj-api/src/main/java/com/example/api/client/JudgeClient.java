@@ -52,4 +52,13 @@ public interface JudgeClient {
                                             @RequestParam(value = "status", required = false) String status,
                                             @RequestParam(value = "pageNum", defaultValue = "1") Integer pageNum,
                                             @RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize);
+
+    /**
+     * 统计用户提交总数（用于跨服务分页 total 精确值）
+     *
+     * @param userId 用户 ID
+     * @return 提交总数
+     */
+    @GetMapping("/submission/user/{userId}/count")
+    Long countUserSubmissions(@PathVariable("userId") String userId);
 }

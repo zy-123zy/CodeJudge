@@ -1,1 +1,2 @@
 com.example.common.security.aspect.RoleAspect
+com.example.common.security.config.SecurityConfig

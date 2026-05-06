@@ -41,4 +41,10 @@ public interface SubmissionMapper extends BaseMapper<Submission> {
                      @Param("passedCases") Integer passedCases,
                      @Param("totalCases") Integer totalCases,
                      @Param("errorInfo") String errorInfo);
+
+    /**
+     * 统计用户的提交总数（供跨服务分页 total 使用）
+     */
+    @Select("SELECT COUNT(*) FROM submission WHERE user_id = #{userId}")
+    long countByUserId(@Param("userId") String userId);
 }

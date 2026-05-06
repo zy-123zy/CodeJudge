@@ -1,6 +1,5 @@
 <template>
-  <Layout>
-    <div class="admin-page">
+  <div class="admin-page">
       <h1 class="page-title page-header">标签管理</h1>
 
       <div class="admin-toolbar">
@@ -44,13 +43,11 @@
         </template>
       </n-modal>
     </div>
-  </Layout>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue';
 import { NButton, NTag, NModal, NForm, NFormItem, NInput, NSelect, useMessage, useDialog } from 'naive-ui';
-import Layout from '@/components/Layout.vue';
 import { listTags, createTag, deleteTag } from '@/api/problem';
 
 const message = useMessage();

@@ -6,6 +6,7 @@ import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,9 +17,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
- * JWT 认证过滤器：解析 Authorization 头中的 Bearer Token，设置 SecurityContext
+ * JWT 认证过滤器：解析 Authorization 头中的 Bearer Token，设置 SecurityContext 并注入 X-User-Id / X-User-Role 请求头
  */
 public class JwtAuthFilter extends OncePerRequestFilter {
 
@@ -28,6 +31,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
         String authHeader = request.getHeader(Constants.HEADER_AUTHORIZATION);
+        HttpServletRequest requestToUse = request;
 
         if (authHeader != null && authHeader.startsWith(Constants.TOKEN_PREFIX)) {
             String token = authHeader.substring(Constants.TOKEN_PREFIX.length());
@@ -44,6 +48,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                                     Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + role)));
                     SecurityContextHolder.getContext().setAuthentication(authentication);
                     log.debug("JWT 认证成功, userId={}, role={}", userId, role);
+
+                    // 注入 X-User-Id / X-User-Role 请求头，与网关行为保持一致
+                    requestToUse = new HeaderInjectingRequestWrapper(request, userId, role);
                 }
             } catch (Exception e) {
                 log.warn("JWT Token 解析失败: {}", e.getMessage());
@@ -51,6 +58,26 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             }
         }
 
-        filterChain.doFilter(request, response);
+        filterChain.doFilter(requestToUse, response);
+    }
+
+    /**
+     * HTTP 请求包装器：允许注入自定义请求头，兼顾问关转发和直连场景
+     */
+    private static class HeaderInjectingRequestWrapper extends HttpServletRequestWrapper {
+
+        private final Map<String, String> customHeaders = new HashMap<>();
+
+        HeaderInjectingRequestWrapper(HttpServletRequest request, String userId, String role) {
+            super(request);
+            customHeaders.put(Constants.HEADER_USER_ID, userId);
+            customHeaders.put(Constants.HEADER_USER_ROLE, role);
+        }
+
+        @Override
+        public String getHeader(String name) {
+            String value = customHeaders.get(name);
+            return value != null ? value : super.getHeader(name);
+        }
     }
 }

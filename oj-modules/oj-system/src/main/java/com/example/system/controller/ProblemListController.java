@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -29,7 +28,7 @@ import java.util.Map;
  */
 @Tag(name = "题单管理", description = "题单 CRUD、浏览、收藏与进度")
 @RestController
-@RequestMapping("/api/system")
+@RequestMapping("/api")
 public class ProblemListController {
 
     @Autowired
@@ -126,22 +125,14 @@ public class ProblemListController {
 
     /**
      * 题单详情（含用户完成状态 + 进度条）
+     * 使用聚合查询代替三次独立 DB 调用
      */
     @Operation(summary = "题单详情")
     @GetMapping("/problem-list/{id}")
     public R<Map<String, Object>> getProblemListDetail(
             @PathVariable String id,
             @RequestHeader(value = "X-User-Id", required = false) String userId) {
-        ProblemList problemList = problemListService.getProblemListDetail(id, userId);
-
-        List<Map<String, Object>> problems = problemListService.getProblemListProblems(id, userId);
-
-        Map<String, Object> progress = problemListService.getProgress(id, userId);
-
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("problemList", problemList);
-        result.put("problems", problems);
-        result.put("progress", progress);
+        Map<String, Object> result = problemListService.getProblemListDetailAggregated(id, userId);
         return R.ok(result);
     }
 

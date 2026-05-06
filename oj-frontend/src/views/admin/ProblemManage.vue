@@ -1,6 +1,5 @@
 <template>
-  <Layout>
-    <div class="admin-page">
+  <div class="admin-page">
       <h1 class="page-title page-header">题目管理</h1>
 
       <!-- Toolbar -->
@@ -106,7 +105,6 @@
         </template>
       </n-modal>
     </div>
-  </Layout>
 </template>
 
 <script setup lang="ts">
@@ -115,7 +113,6 @@ import {
   NInput, NSelect, NButton, NDataTable, NTag, NPagination, NModal, NForm, NFormItem, NFormItemGi,
   NGrid, NInputNumber, NSwitch, useMessage, useDialog, type DataTableColumn,
 } from 'naive-ui';
-import Layout from '@/components/Layout.vue';
 import { getProblemList, createProblem, updateProblem, deleteProblem, getTestCases, addTestCase, updateTestCase, deleteTestCase } from '@/api/problem';
 
 const message = useMessage();

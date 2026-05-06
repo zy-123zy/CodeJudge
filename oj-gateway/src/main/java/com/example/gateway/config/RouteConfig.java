@@ -20,7 +20,7 @@ public class RouteConfig {
         return builder.routes()
                 // oj-system 服务路由
                 .route("oj-system", r -> r
-                        .path("/api/system/**")
+                        .path("/api/**")
                         .filters(f -> f.stripPrefix(0))
                         .uri(SYSTEM_SERVICE))
                 // oj-judge 服务路由

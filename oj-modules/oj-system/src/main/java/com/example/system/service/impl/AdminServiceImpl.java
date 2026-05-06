@@ -15,6 +15,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 
 /**
@@ -89,11 +91,16 @@ public class AdminServiceImpl implements AdminService {
                 .set(User::getStatus, status);
         userMapper.update(null, wrapper);
 
-        // 禁用时清除 Redis session
+        // 禁用时在事务提交后使 Token 立即失效（更新版本号使旧 Token 不匹配）
         if (status == Constants.USER_STATUS_DISABLED) {
-            String sessionKey = RedisKey.sessionKey(userId);
-            redisTemplate.delete(sessionKey);
-            log.info("用户已禁用并清除会话, userId={}", userId);
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    String sessionKey = RedisKey.jwtSessionVersionKey(userId);
+                    redisTemplate.opsForValue().set(sessionKey, java.util.UUID.randomUUID().toString());
+                    log.info("用户已禁用并作废会话Token（事务提交后）, userId={}", userId);
+                }
+            });
         } else {
             log.info("用户已启用, userId={}", userId);
         }

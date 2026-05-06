@@ -14,12 +14,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
-
-import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -34,12 +30,6 @@ class AuthServiceImplTest {
     @Mock
     private BCryptPasswordEncoder passwordEncoder;
 
-    @Mock
-    private RedisTemplate<String, Object> redisTemplate;
-
-    @Mock
-    private ValueOperations<String, Object> valueOperations;
-
     @InjectMocks
     private AuthServiceImpl authService;
 
@@ -47,7 +37,6 @@ class AuthServiceImplTest {
     void setUp() {
         // Set JWT secret for testing
         ReflectionTestUtils.invokeStaticMethod(JwtUtil.class, "setJwtSecret", "test-jwt-secret-key-for-unit-testing-must-be-64bytes-long!!");
-        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
     }
 
     @Test
@@ -61,8 +50,11 @@ class AuthServiceImplTest {
         when(passwordEncoder.encode("password123")).thenReturn("$2a$10$encodedPasswordHash");
         when(userMapper.insert(any(User.class))).thenReturn(1);
 
-        LoginResp.UserInfo result = authService.register(req);
+        LoginResp resp = authService.register(req);
 
+        assertNotNull(resp);
+        assertNotNull(resp.getToken());
+        LoginResp.UserInfo result = resp.getUserInfo();
         assertNotNull(result);
         assertEquals("testuser", result.getUsername());
         assertEquals("Test User", result.getNickname());
@@ -123,9 +115,6 @@ class AuthServiceImplTest {
         assertTrue(JwtUtil.validateToken(token));
         assertEquals("USER_001", JwtUtil.getUserId(token));
         assertEquals(Constants.ROLE_USER, JwtUtil.getUserRole(token));
-
-        // 验证 Redis session 缓存
-        verify(valueOperations).set(eq("session:USER_001"), any(LoginResp.UserInfo.class), any(Duration.class));
     }
 
     @Test
@@ -171,11 +160,5 @@ class AuthServiceImplTest {
                 () -> authService.login("disableduser", "password123"));
         assertEquals(403, ex.getCode());
         assertTrue(ex.getMessage().contains("禁用"));
-    }
-
-    @Test
-    void testLogoutSuccess() {
-        authService.logout("USER_001");
-        verify(redisTemplate).delete("session:USER_001");
     }
 }

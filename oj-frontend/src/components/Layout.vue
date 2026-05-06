@@ -60,7 +60,7 @@
         />
       </aside>
       <main :class="['app-content', { 'no-sidebar': !showSidebar }]">
-        <router-view />
+        <slot />
       </main>
     </div>
   </div>

@@ -90,21 +90,13 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public Page<SubmissionDTO> getUserSubmissions(String userId, String status, int pageNum, int pageSize) {
-        // 调用 oj-judge 服务 Feign 接口获取提交记录
         try {
             List<SubmissionDTO> submissions = judgeClient.listUserSubmissions(userId, status, pageNum, pageSize);
+            Long total = judgeClient.countUserSubmissions(userId);
+
             Page<SubmissionDTO> page = new Page<>(pageNum, pageSize);
             page.setRecords(submissions != null ? submissions : Collections.emptyList());
-
-            // 计算真实总数：当前页条数 < pageSize 时为尾页，可精确计算
-            if (submissions != null && submissions.size() < pageSize) {
-                page.setTotal((long)(pageNum - 1) * pageSize + submissions.size());
-            } else if (submissions != null && !submissions.isEmpty()) {
-                // 非尾页但无远端 count 接口，设为至少 pageNum * pageSize 条
-                page.setTotal((long) pageNum * pageSize + 1);
-            } else {
-                page.setTotal(0);
-            }
+            page.setTotal(total != null ? total : 0L);
             return page;
         } catch (Exception e) {
             log.warn("调用 oj-judge 查询提交记录失败, userId={}, error={}", userId, e.getMessage());

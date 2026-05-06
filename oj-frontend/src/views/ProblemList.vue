@@ -1,6 +1,5 @@
 <template>
-  <Layout>
-    <div class="problem-list-page">
+  <div class="problem-list-page">
       <h1 class="page-title page-header">题目列表</h1>
 
       <div class="pl-body">
@@ -46,14 +45,12 @@
         </div>
       </div>
     </div>
-  </Layout>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { NSelect, NPagination } from 'naive-ui';
-import Layout from '@/components/Layout.vue';
 import TagTree from '@/components/TagTree.vue';
 import SearchBar from '@/components/SearchBar.vue';
 import ProblemTable from '@/components/ProblemTable.vue';

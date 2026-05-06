@@ -1,6 +1,5 @@
 <template>
-  <Layout>
-    <div class="admin-page">
+  <div class="admin-page">
       <h1 class="page-title page-header">题单管理</h1>
 
       <div class="admin-toolbar">
@@ -47,7 +46,6 @@
         </template>
       </n-modal>
     </div>
-  </Layout>
 </template>
 
 <script setup lang="ts">
@@ -56,7 +54,6 @@ import {
   NInput, NSelect, NButton, NDataTable, NTag, NModal, NForm, NFormItem,
   NPagination, useMessage, useDialog, type DataTableColumn,
 } from 'naive-ui';
-import Layout from '@/components/Layout.vue';
 import { get, post, put, del } from '@/utils/request';
 
 const message = useMessage();

@@ -35,4 +35,11 @@ public interface ProblemListService {
     Map<String, Object> getProgress(String listId, String userId);
 
     List<Map<String, Object>> getProblemListProblems(String listId, String userId);
+
+    /**
+     * 聚合题单详情（一次查询取代 getProblemListDetail + getProblemListProblems + getProgress 三次 DB 遍历）
+     *
+     * @return Map 包含 problemList / problems / progress 三个字段
+     */
+    Map<String, Object> getProblemListDetailAggregated(String listId, String userId);
 }

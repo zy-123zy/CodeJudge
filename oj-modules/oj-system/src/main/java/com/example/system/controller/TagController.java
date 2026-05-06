@@ -22,7 +22,7 @@ import java.util.Map;
  */
 @io.swagger.v3.oas.annotations.tags.Tag(name = "标签管理", description = "标签体系维护")
 @RestController
-@RequestMapping("/tag")
+@RequestMapping("/api/tag")
 public class TagController {
 
     @Autowired

@@ -1,6 +1,5 @@
 <template>
-  <Layout>
-    <div class="leaderboard-page">
+  <div class="leaderboard-page">
       <h1 class="page-title page-header">排行榜</h1>
 
       <!-- Tabs -->
@@ -36,13 +35,11 @@
         </div>
       </div>
     </div>
-  </Layout>
 </template>
 
 <script setup lang="ts">
 import { ref, h, onMounted } from 'vue';
 import { NTabs, NTabPane, NDataTable, NAvatar, NEmpty, type DataTableColumn } from 'naive-ui';
-import Layout from '@/components/Layout.vue';
 import { getAllLeaderboard, getPeriodLeaderboard, getSelfRank } from '@/api/leaderboard';
 import { useUserStore } from '@/store/user';
 

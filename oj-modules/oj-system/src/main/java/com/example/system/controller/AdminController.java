@@ -24,7 +24,7 @@ import java.util.Map;
  */
 @Tag(name = "管理员", description = "管理员用户管理")
 @RestController
-@RequestMapping("/admin")
+@RequestMapping("/api/admin")
 public class AdminController {
 
     @Autowired

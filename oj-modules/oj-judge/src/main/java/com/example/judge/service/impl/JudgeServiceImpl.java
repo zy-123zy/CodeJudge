@@ -102,6 +102,8 @@ public class JudgeServiceImpl implements JudgeService {
         }
 
         // Step 5: 汇总结果
+        // 策略：首个非 AC 错误即终止(典型 OJ 行为)，
+        // 但终止前累加当前用例的 timeUsed/memoryUsed 到峰值统计中。
         int passedCases = 0;
         int maxTime = 0;
         long maxMemory = 0;
@@ -110,34 +112,20 @@ public class JudgeServiceImpl implements JudgeService {
 
         for (Map<String, Object> cr : caseResults) {
             String s = (String) cr.get("status");
-            if ("accepted".equals(s)) {
-                passedCases++;
-            } else if ("tle".equals(s)) {
-                finalStatus = "tle";
-                errorInfo = (String) cr.get("error");
-                break;
-            } else if ("mle".equals(s)) {
-                finalStatus = "mle";
-                errorInfo = (String) cr.get("error");
-                break;
-            } else if ("ce".equals(s)) {
-                finalStatus = "ce";
-                errorInfo = (String) cr.get("error");
-                break;
-            } else if ("re".equals(s)) {
-                finalStatus = "re";
-                errorInfo = (String) cr.get("error");
-                break;
-            } else {
-                // 默认判定为 WA（前面的 if-else 已穷举所有非 WA 状态，此处安全 fallback）
-                finalStatus = "wa";
-                errorInfo = (String) cr.get("error");
-            }
-
             int t = cr.get("timeUsed") instanceof Number ? ((Number) cr.get("timeUsed")).intValue() : 0;
             long m = cr.get("memoryUsed") instanceof Number ? ((Number) cr.get("memoryUsed")).longValue() : 0L;
+
             if (t > maxTime) maxTime = t;
             if (m > maxMemory) maxMemory = m;
+
+            if ("accepted".equals(s)) {
+                passedCases++;
+            } else {
+                // 首个非 AC 错误：记录错误信息后终止后续用例
+                finalStatus = s;
+                errorInfo = (String) cr.get("error");
+                break;
+            }
         }
 
         // Step 6 & 7: 更新 Submission 结果

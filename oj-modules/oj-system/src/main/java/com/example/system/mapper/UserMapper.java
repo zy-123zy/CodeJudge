@@ -25,13 +25,15 @@ public interface UserMapper extends BaseMapper<User> {
     User selectByUsername(@Param("username") String username);
 
     /**
-     * 分页查询用户列表（按状态筛选）
+     * 分页查询用户列表（按状态筛选，status 为 null 时查全部）
      *
      * @param page   分页对象
      * @param status 用户状态（null 表示查全部）
      * @return 分页结果
      */
-    @Select("SELECT * FROM user WHERE #{status} IS NULL OR status = #{status} ORDER BY create_time DESC")
+    @Select("<script>SELECT * FROM user"
+            + "<where><if test='status != null'>status = #{status}</if></where>"
+            + " ORDER BY create_time DESC</script>")
     IPage<User> selectPageByStatus(Page<User> page, @Param("status") Integer status);
 
     /**

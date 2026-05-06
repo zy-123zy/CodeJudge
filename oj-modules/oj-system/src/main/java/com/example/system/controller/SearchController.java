@@ -18,7 +18,7 @@ import java.util.Map;
  */
 @Tag(name = "搜索", description = "全文搜索、搜索建议与题单搜索")
 @RestController
-@RequestMapping("/search")
+@RequestMapping("/api/search")
 public class SearchController {
 
     @Autowired

@@ -14,12 +14,15 @@ import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * JWT 工具类：生成 Token、解析 Token、验证签名与过期
  * <p>
- * 密钥通过 @Value("${jwt.secret}") 从配置（Nacos/application.yml）注入，
- * 未注入时使用内置默认密钥用于测试。
+ * 密钥通过 @Value("${jwt.secret}") 从配置（Nacos/application.yml）注入。
+ * <b>必须显式配置 jwt.secret</b>，未配置或为空时启动直接失败（fail-fast），
+ * 杜绝使用公开默认密钥导致 Token 可被伪造的安全风险。
+ * 单元测试可通过反射调用 {@link #setJwtSecret} 注入测试密钥。
  */
 @Component
 public final class JwtUtil {
@@ -27,22 +30,34 @@ public final class JwtUtil {
     /** Token 默认有效期 24 小时（毫秒） */
     private static final long DEFAULT_EXPIRATION = 24 * 60 * 60 * 1000L;
 
-    /** 内置默认密钥（仅用于测试 / 未注入 fallback，64 字符） */
-    private static final String DEFAULT_SECRET = "h-oj-jwt-secret-key-2024-summer-campus-recruitment-platform-64B";
-
-    /** HMAC 签名密钥（volatile 保证 @Value setter 线程安全发布） */
-    private static volatile SecretKey secretKey = Keys.hmacShaKeyFor(
-            DEFAULT_SECRET.getBytes(StandardCharsets.UTF_8));
+    /** HMAC 签名密钥（volatile 保证 @Value setter 线程安全发布；未注入前为 null） */
+    private static volatile SecretKey secretKey = null;
 
     private JwtUtil() {
     }
 
     /**
-     * 从配置注入 JWT 密钥（覆盖默认值）
+     * 从配置注入 JWT 密钥。未配置或空字符串时抛异常，阻止应用以弱/默认密钥启动。
      */
-    @Value("${jwt.secret:h-oj-jwt-secret-key-2024-summer-campus-recruitment-platform-64B}")
+    @Value("${jwt.secret:}")
     public void setJwtSecret(String secret) {
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException(
+                    "jwt.secret 未配置：必须通过 Nacos/环境变量显式提供 JWT 密钥，禁止使用默认密钥");
+        }
         secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * 获取已初始化的密钥，未注入则抛异常（fail-fast）。
+     */
+    private static SecretKey requireSecretKey() {
+        SecretKey key = secretKey;
+        if (key == null) {
+            throw new IllegalStateException(
+                    "JWT 密钥尚未初始化：请配置 jwt.secret（单元测试可通过反射 setJwtSecret 注入）");
+        }
+        return key;
     }
 
     /**
@@ -68,6 +83,8 @@ public final class JwtUtil {
         Map<String, Object> claims = new HashMap<>();
         claims.put(Constants.HEADER_USER_ID.toLowerCase().replace("-", "_"), userId);
         claims.put(Constants.HEADER_USER_ROLE.toLowerCase().replace("-", "_"), role);
+        // JWT session 版本：用于登出时失效旧 Token（网关校验时对比 Redis 版本）
+        claims.put("jwt_version", UUID.randomUUID().toString());
 
         Date now = new Date();
         Date expireAt = new Date(now.getTime() + expiration);
@@ -76,7 +93,7 @@ public final class JwtUtil {
                 .claims(claims)
                 .issuedAt(now)
                 .expiration(expireAt)
-                .signWith(secretKey)
+                .signWith(requireSecretKey())
                 .compact();
     }
 
@@ -90,7 +107,7 @@ public final class JwtUtil {
      */
     public static Claims parseToken(String token) {
         Jws<Claims> jws = Jwts.parser()
-                .verifyWith(secretKey)
+                .verifyWith(requireSecretKey())
                 .build()
                 .parseSignedClaims(token);
         return jws.getPayload();
@@ -129,15 +146,21 @@ public final class JwtUtil {
 
     /**
      * 检查 Token 是否已过期
+     * <p>
+     * jjwt 在解析时已校验过期，过期会抛 {@link ExpiredJwtException}；
+     * 签名无效等其它异常同样视为不可用，统一返回 true。
      *
      * @param token JWT Token
-     * @return true 已过期
+     * @return true 已过期或不可用
      */
     public static boolean isExpired(String token) {
         try {
-            Claims claims = parseToken(token);
-            return claims.getExpiration().before(new Date());
+            parseToken(token);
+            return false;
         } catch (ExpiredJwtException e) {
+            return true;
+        } catch (Exception e) {
+            // 签名无效、格式错误等：Token 不可用，视为已失效
             return true;
         }
     }

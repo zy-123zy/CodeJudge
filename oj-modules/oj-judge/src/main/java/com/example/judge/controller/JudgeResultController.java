@@ -65,4 +65,13 @@ public class JudgeResultController {
 
         return R.ok(result);
     }
+
+    /**
+     * 统计用户提交总数（内部接口，供 oj-system 跨服务分页 total 精确值）
+     */
+    @GetMapping("/user/{userId}/count")
+    public R<Long> countByUser(@PathVariable String userId) {
+        long count = submissionMapper.countByUserId(userId);
+        return R.ok(count);
+    }
 }

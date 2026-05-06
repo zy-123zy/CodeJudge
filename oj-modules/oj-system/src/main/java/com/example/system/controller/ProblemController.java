@@ -32,7 +32,7 @@ import java.util.Map;
  */
 @Tag(name = "题目管理", description = "题目 CRUD 与多维度筛选")
 @RestController
-@RequestMapping("/problem")
+@RequestMapping("/api/problem")
 public class ProblemController {
 
     @Autowired
@@ -185,27 +185,42 @@ public class ProblemController {
 
     /**
      * 获取题目判题所需完整信息（含测试用例，仅供判题机内部调用）
+     * <p>
+     * 安全说明：走 /internal 前缀，网关强制鉴权（不放入公开白名单），
+     * 防止测试用例（含预期输出）泄露给未授权用户。
+     * 直接返回 ProblemDTO（不经 R 包装），便于 Feign 反序列化。
      */
     @Operation(summary = "获取题目判题信息（内部接口）")
-    @GetMapping("/{id}/judge")
-    public R<Map<String, Object>> getProblemForJudge(@PathVariable String id) {
+    @GetMapping("/internal/problem/{id}/judge")
+    public com.example.api.dto.ProblemDTO getProblemForJudge(@PathVariable String id) {
         Problem problem = problemService.getProblemById(id);
         if (problem == null) {
-            return R.fail(404, "题目不存在");
+            return null;
         }
         List<TestCase> testCases = testCaseService.getTestCasesByProblemId(id);
         List<String> problemListIds = problemListItemMapper.selectListIdsByProblemId(id);
-        Map<String, Object> result = new java.util.LinkedHashMap<>();
-        result.put("id", problem.getId());
-        result.put("title", problem.getTitle());
-        result.put("difficulty", problem.getDifficulty());
-        result.put("timeLimit", problem.getTimeLimit());
-        result.put("memoryLimit", problem.getMemoryLimit());
-        result.put("passCount", problem.getPassCount());
-        result.put("submitCount", problem.getSubmitCount());
-        result.put("testCases", testCases);
-        result.put("problemListIds", problemListIds);
-        return R.ok(result);
+
+        // 将 TestCase 转换为 Feign 传输用的 Map 结构
+        List<Map<String, String>> testCaseMaps = testCases.stream()
+                .map(tc -> {
+                    Map<String, String> m = new java.util.LinkedHashMap<>();
+                    m.put("input", tc.getInput());
+                    m.put("expectedOutput", tc.getExpectedOutput());
+                    return m;
+                })
+                .toList();
+
+        return com.example.api.dto.ProblemDTO.builder()
+                .id(problem.getId())
+                .title(problem.getTitle())
+                .difficulty(problem.getDifficulty())
+                .timeLimit(problem.getTimeLimit())
+                .memoryLimit(problem.getMemoryLimit())
+                .passCount(problem.getPassCount())
+                .submitCount(problem.getSubmitCount())
+                .testCases(testCaseMaps)
+                .problemListIds(problemListIds)
+                .build();
     }
 
     /**

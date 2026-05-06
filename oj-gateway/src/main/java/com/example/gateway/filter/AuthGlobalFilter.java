@@ -1,12 +1,15 @@
 package com.example.gateway.filter;
 
 import com.example.common.core.constant.Constants;
+import com.example.common.core.constant.RedisKey;
 import com.example.gateway.util.GatewayJwtUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Component;
@@ -31,21 +34,31 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
 
     private static final Logger log = LoggerFactory.getLogger(AuthGlobalFilter.class);
 
+    @Autowired(required = false)
+    private RedisTemplate<String, Object> redisTemplate;
+
     /** 精确匹配的公开路径（避免 startsWith 误匹配） */
     private static final Set<String> PUBLIC_EXACT_PATHS = new HashSet<>(Arrays.asList(
-            "/api/system/user/login",
-            "/api/system/user/register",
-            "/api/system/problem/list",
-            "/api/system/problem-list",
-            "/api/system/leaderboard",
+            "/api/user/login",
+            "/api/user/register",
+            "/api/problem/list",
+            "/api/problem-list",
+            "/api/problem-list/hot",
+            "/api/leaderboard",
+            "/api/leaderboard/week",
+            "/api/leaderboard/month",
+            "/api/tag/tags",
             "/doc.html"
     ));
 
-    /** 前缀匹配的公开路径（仅用于需要路径参数的 REST 接口和 Swagger） */
+    /**
+     * 前缀匹配的公开路径（仅用于需要路径参数的公开 GET 接口和 Swagger）
+     * 注意：内部接口 /api/internal/** 永远不放行（见 isPublicPath 显式拒绝）
+     */
     private static final List<String> PUBLIC_PATH_PREFIXES = Arrays.asList(
-            "/api/system/problem/",
-            "/api/system/search/",
-            "/api/system/leaderboard",
+            "/api/problem-list/",
+            "/api/search/",
+            "/api/leaderboard/problem-list/",
             "/swagger-ui",
             "/v3/api-docs"
     );
@@ -81,6 +94,13 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
                 return exchange.getResponse().setComplete();
             }
 
+            // 校验 JWT session 版本号：与 Redis 中比对，实现登出使旧 Token 立即失效
+            if (!isJwtVersionValid(userId, token)) {
+                log.warn("JWT session 版本不匹配，Token 已被登出失效, userId={}, path={}", userId, path);
+                exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
+                return exchange.getResponse().setComplete();
+            }
+
             // 提取 userId 和 role，添加到 Header 转发到下游服务
             ServerHttpRequest mutatedRequest = exchange.getRequest().mutate()
                     .header(Constants.HEADER_USER_ID, userId)
@@ -91,7 +111,8 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
             return chain.filter(exchange.mutate().request(mutatedRequest).build());
 
         } catch (Exception e) {
-            log.warn("JWT Token 验证失败, path={}, error={}", path, e.getMessage());
+            log.warn("JWT Token 验证失败, path={}, exceptionType={}, error={}",
+                    path, e.getClass().getSimpleName(), e.getMessage());
             exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
             return exchange.getResponse().setComplete();
         }
@@ -99,15 +120,71 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
 
     /**
      * 判断路径是否在公开白名单中。
-     * 先精确匹配，再前缀匹配，避免 startsWith 误匹配管理 API。
+     * <ul>
+     *   <li>内部接口 /api/internal/** 永远不放行，强制鉴权</li>
+     *   <li>题目详情 GET /api/problem/{id} 公开，但题目的写/管理接口需鉴权</li>
+     *   <li>其余先精确匹配，再前缀匹配，避免 startsWith 误匹配管理 API</li>
+     * </ul>
      */
     private boolean isPublicPath(String path) {
+        // 内部接口强制鉴权，绝不放行（含测试用例等敏感数据）
+        if (path.startsWith("/api/internal/")) {
+            return false;
+        }
         // 精确匹配优先
         if (PUBLIC_EXACT_PATHS.contains(path)) {
             return true;
         }
+        // 题目详情 GET 公开：/api/problem/{id}（仅单段路径参数，不含子资源/写操作）
+        // 例如 /api/problem/PROB_001 放行，但 /api/problem/PROB_001/test-cases 不放行
+        if (isPublicProblemDetailPath(path)) {
+            return true;
+        }
         // 前缀匹配（仅用于需要路径参数的公开 GET 接口和 Swagger）
         return PUBLIC_PATH_PREFIXES.stream().anyMatch(path::startsWith);
+    }
+
+    /**
+     * 判断是否为公开的题目详情路径：/api/problem/{id}（单段 ID，无子路径）
+     */
+    private boolean isPublicProblemDetailPath(String path) {
+        if (!path.startsWith("/api/problem/")) {
+            return false;
+        }
+        String suffix = path.substring("/api/problem/".length());
+        // 仅允许单段路径参数（如 PROB_001），排除 test-cases / judge / {id}/detail 等子资源
+        return !suffix.isEmpty() && !suffix.contains("/");
+    }
+
+    /**
+     * 校验 JWT session 版本：对比 Token 中的 jwtVersion 与 Redis 中存储的版本。
+     * <p>
+     * Redis key: jwt:session:version:{userId}<br>
+     * 未在 Redis 中找到版本记录时视为有效（下行宽容，避免 Redis 故障导致全站不可用）。<br>
+     * Redis 中存在版本记录时，必须严格匹配，否则 Token 视为已被登出作废。
+     */
+    private boolean isJwtVersionValid(String userId, String token) {
+        if (redisTemplate == null) {
+            // 无 Redis 连接时不做版本校验，避免网关拒绝所有请求
+            return true;
+        }
+        try {
+            String jwtVersion = GatewayJwtUtil.getJwtVersion(token);
+            if (jwtVersion == null) {
+                // Token 中没有 jwtVersion 声明（可能是旧版 Token），容许通过
+                return true;
+            }
+            Object stored = redisTemplate.opsForValue().get(RedisKey.jwtSessionVersionKey(userId));
+            if (stored == null) {
+                // 未设置过 session 版本（未登出过），一律通过
+                return true;
+            }
+            return jwtVersion.equals(stored.toString());
+        } catch (Exception e) {
+            // Redis 异常时下行宽容，避免 Redis 故障导致全站不可用
+            log.warn("校验 JWT session 版本时 Redis 异常，默认放行, userId={}, error={}", userId, e.getMessage());
+            return true;
+        }
     }
 
     @Override

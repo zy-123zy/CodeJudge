@@ -16,7 +16,7 @@ import java.util.List;
  * <p>
  * 供 oj-judge / oj-gateway 等微服务远程调用 oj-system 内部接口
  */
-@FeignClient(name = "oj-system", path = "/api/system", fallback = SystemClientFallback.class)
+@FeignClient(name = "oj-system", path = "/api", fallback = SystemClientFallback.class)
 public interface SystemClient {
 
     /**
@@ -30,11 +30,14 @@ public interface SystemClient {
 
     /**
      * 获取题目判题所需完整信息（含测试用例、时间/内存限制，仅供判题机内部调用）
+     * <p>
+     * 安全说明：该接口走 /internal 前缀，网关强制鉴权且不对外暴露，
+     * 避免测试用例（含预期输出）泄露给未授权用户。
      *
      * @param problemId 题目 ID
      * @return 题目完整信息（含 testCases / timeLimit / memoryLimit）
      */
-    @GetMapping("/problem/{problemId}/judge")
+    @GetMapping("/internal/problem/{problemId}/judge")
     ProblemDTO getProblemForJudge(@PathVariable("problemId") String problemId);
 
     /**

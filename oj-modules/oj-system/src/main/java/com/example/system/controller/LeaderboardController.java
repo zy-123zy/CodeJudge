@@ -20,7 +20,7 @@ import java.util.Map;
  */
 @Tag(name = "排行榜", description = "全站 / 周期 / 题单排行榜与个人排名")
 @RestController
-@RequestMapping("/leaderboard")
+@RequestMapping("/api/leaderboard")
 public class LeaderboardController {
 
     @Autowired

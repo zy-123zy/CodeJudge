@@ -4,7 +4,6 @@ import com.example.common.core.constant.Constants;
 import com.example.common.core.constant.RedisKey;
 import com.example.common.core.exception.BusinessException;
 import com.example.common.security.util.JwtUtil;
-import com.example.system.dto.LoginReq;
 import com.example.system.dto.LoginResp;
 import com.example.system.dto.RegisterReq;
 import com.example.system.entity.User;
@@ -19,17 +18,18 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
+import java.util.UUID;
 
 /**
  * 认证服务实现
+ * <p>
+ * 鉴权采用纯无状态 JWT：登录/注册签发 Token，Token 到期前一直有效，
+ * 不在服务端维护可主动登出的 session（故无需 Redis session 存储）。
  */
 @Service
 public class AuthServiceImpl implements AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthServiceImpl.class);
-
-    /** Session 在 Redis 中的 TTL：24 小时 */
-    private static final Duration SESSION_TTL = Duration.ofHours(24);
 
     @Autowired
     private UserMapper userMapper;
@@ -40,9 +40,12 @@ public class AuthServiceImpl implements AuthService {
     @Autowired
     private RedisTemplate<String, Object> redisTemplate;
 
+    /** JWT 默认有效期，与 JwtUtil.DEFAULT_EXPIRATION 保持一致（24h + 5min 缓冲） */
+    private static final Duration SESSION_VERSION_TTL = Duration.ofHours(24).plusMinutes(5);
+
     @Override
     @Transactional
-    public LoginResp.UserInfo register(RegisterReq req) {
+    public LoginResp register(RegisterReq req) {
         // 校验用户名唯一
         User existing = userMapper.selectByUsername(req.getUsername());
         if (existing != null) {
@@ -66,7 +69,14 @@ public class AuthServiceImpl implements AuthService {
         userMapper.insert(user);
         log.info("用户注册成功, userId={}, username={}", user.getId(), user.getUsername());
 
-        return buildUserInfo(user);
+        // 注册即登录：生成 JWT Token（纯无状态，不写 session）
+        String token = JwtUtil.generateToken(user.getId(), user.getRole());
+        LoginResp.UserInfo userInfo = buildUserInfo(user);
+
+        return LoginResp.builder()
+                .token(token)
+                .userInfo(userInfo)
+                .build();
     }
 
     @Override
@@ -87,13 +97,9 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException(400, "用户名或密码错误");
         }
 
-        // 生成 JWT Token
+        // 生成 JWT Token（纯无状态，不写 session）
         String token = JwtUtil.generateToken(user.getId(), user.getRole());
-
-        // 缓存 session 到 Redis
         LoginResp.UserInfo userInfo = buildUserInfo(user);
-        String sessionKey = RedisKey.sessionKey(user.getId());
-        redisTemplate.opsForValue().set(sessionKey, userInfo, SESSION_TTL);
 
         log.info("用户登录成功, userId={}, username={}", user.getId(), user.getUsername());
 
@@ -105,8 +111,12 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public void logout(String userId) {
-        String sessionKey = RedisKey.sessionKey(userId);
-        redisTemplate.delete(sessionKey);
+        // 生成新的 JWT session 版本（与登录时 JWT 内的版本不同，使旧 Token 立即失效）
+        String newVersion = UUID.randomUUID().toString();
+        redisTemplate.opsForValue().set(
+                RedisKey.jwtSessionVersionKey(userId),
+                newVersion,
+                SESSION_VERSION_TTL);
         log.info("用户登出成功, userId={}", userId);
     }
 

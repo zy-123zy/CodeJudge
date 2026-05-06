@@ -13,13 +13,13 @@ const routes: RouteRecordRaw[] = [
     path: '/login',
     name: 'Login',
     component: () => import('@/views/Login.vue'),
-    meta: { requireAuth: false },
+    meta: { requireAuth: false, layout: false },
   },
   {
     path: '/register',
     name: 'Register',
     component: () => import('@/views/Register.vue'),
-    meta: { requireAuth: false },
+    meta: { requireAuth: false, layout: false },
   },
   {
     path: '/problems',

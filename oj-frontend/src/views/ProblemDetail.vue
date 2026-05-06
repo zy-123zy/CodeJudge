@@ -1,6 +1,5 @@
 <template>
-  <Layout>
-    <div class="problem-detail-page" v-if="problem">
+  <div class="problem-detail-page" v-if="problem">
       <div class="pd-body">
         <!-- Left: Problem description (Markdown) -->
         <div class="pd-left">
@@ -63,7 +62,6 @@
     <div v-else-if="loading" class="pd-loading">
       <n-spin size="large" />
     </div>
-  </Layout>
 </template>
 
 <script setup lang="ts">
@@ -72,7 +70,6 @@ import { useRoute } from 'vue-router';
 import { NTag, NSelect, NButton, NSpin, useMessage } from 'naive-ui';
 import MarkdownIt from 'markdown-it';
 import DOMPurify from 'dompurify';
-import Layout from '@/components/Layout.vue';
 import MonacoEditor from '@/components/MonacoEditor.vue';
 import JudgeResultPanel from '@/components/JudgeResultPanel.vue';
 import { getProblemDetail } from '@/api/problem';
