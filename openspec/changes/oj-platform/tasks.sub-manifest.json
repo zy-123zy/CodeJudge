@@ -1,0 +1,24 @@
+{
+  "doc_id": "openspec/changes/oj-platform/tasks",
+  "status": "approved",
+  "version": 1,
+  "checkpoint": {},
+  "meta": {
+    "total_tasks": 11,
+    "tasks": [
+      {"task_id": "T001", "status": "pending", "estimated_steps": 5},
+      {"task_id": "T002", "status": "pending", "estimated_steps": 2},
+      {"task_id": "T003", "status": "pending", "estimated_steps": 4},
+      {"task_id": "T004", "status": "pending", "estimated_steps": 5},
+      {"task_id": "T005", "status": "pending", "estimated_steps": 3},
+      {"task_id": "T006", "status": "pending", "estimated_steps": 3},
+      {"task_id": "T007", "status": "pending", "estimated_steps": 2},
+      {"task_id": "T008", "status": "pending", "estimated_steps": 4},
+      {"task_id": "T009", "status": "pending", "estimated_steps": 1},
+      {"task_id": "T010", "status": "pending", "estimated_steps": 5},
+      {"task_id": "T011", "status": "pending", "estimated_steps": 2}
+    ],
+    "total_estimated_steps": 36
+  },
+  "metrics": {}
+}

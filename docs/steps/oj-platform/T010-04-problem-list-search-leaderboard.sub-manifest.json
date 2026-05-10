@@ -1,0 +1,28 @@
+{
+  "doc_id": "docs/steps/oj-platform/T010-04-problem-list-search-leaderboard",
+  "status": "completed",
+  "version": 1,
+  "checkpoint": {
+    "last_completed_todo_idx": 3,
+    "generated_files": [
+      "oj-frontend/src/views/ProblemListBrowse.vue",
+      "oj-frontend/src/views/ProblemListDetail.vue",
+      "oj-frontend/src/views/Leaderboard.vue",
+      "oj-frontend/src/api/search.ts",
+      "oj-frontend/src/api/leaderboard.ts"
+    ]
+  },
+  "meta": {
+    "task_id": "T010",
+    "step_index": 4,
+    "step_name": "题单/搜索/排行榜页面",
+    "developer": "DEV-01",
+    "todo_completion": { "total": 4, "completed": 4 }
+  },
+  "metrics": {
+    "actual_files_added": 5,
+    "actual_lines_added": 360,
+    "unit_tests_count": 0,
+    "unit_test_coverage_pct": 0
+  }
+}

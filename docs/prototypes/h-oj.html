@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>h-oj — 微服务在线判题平台</title>
+<style>
+/* ===== Token System ===== */
+:root {
+  --bg-deep: #0a0e1a;
+  --bg-surface: #111627;
+  --bg-card: #1a1f35;
+  --bg-card-hover: #1f2542;
+  --bg-elevated: #222845;
+  --border: #252a45;
+  --border-light: #2e3352;
+
+  --accent: #6c5cfc;
+  --accent-glow: rgba(108, 92, 252, 0.25);
+  --accent-hover: #8b7dff;
+  --accent-subtle: rgba(108, 92, 252, 0.08);
+
+  --success: #2ecc71;
+  --success-subtle: rgba(46, 204, 113, 0.12);
+  --warning: #f39c12;
+  --warning-subtle: rgba(243, 156, 18, 0.12);
+  --danger: #e74c3c;
+  --danger-subtle: rgba(231, 76, 60, 0.12);
+
+  --text: #e4e6f0;
+  --text-secondary: #8b8faa;
+  --text-dim: #5e627a;
+
+  --diff-easy: #27ae60;
+  --diff-easy-bg: rgba(39, 174, 96, 0.15);
+  --diff-medium: #f39c12;
+  --diff-medium-bg: rgba(243, 156, 18, 0.15);
+  --diff-hard: #e74c3c;
+  --diff-hard-bg: rgba(231, 76, 60, 0.15);
+
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+  --shadow: 0 4px 16px rgba(0,0,0,0.4);
+  --shadow-lg: 0 8px 32px rgba(0,0,0,0.5);
+
+  --font: 'PingFang SC', 'Microsoft YaHei', 'Hiragino Sans GB', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+
+  --nav-height: 60px;
+  --max-width: 1280px;
+}
+
+/* ===== Reset ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; font-size: 16px; }
+body {
+  font-family: var(--font);
+  background: var(--bg-deep);
+  color: var(--text);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+a { color: inherit; text-decoration: none; }
+ul, ol { list-style: none; }
+img { max-width: 100%; display: block; }
+button { cursor: pointer; font-family: inherit; border: none; background: none; color: inherit; }
+input { font-family: inherit; }
+
+/* ===== Utility ===== */
+.container { max-width: var(--max-width); margin: 0 auto; padding: 0 24px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+
+/* ===== Navigation ===== */
+.nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  height: var(--nav-height);
+  background: rgba(17, 22, 39, 0.85);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border-bottom: 1px solid var(--border);
+}
+.nav-inner {
+  max-width: var(--max-width); margin: 0 auto; padding: 0 24px;
+  height: 100%; display: flex; align-items: center; gap: 24px;
+}
+.nav-logo {
+  font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em;
+  display: flex; align-items: center; gap: 2px; flex-shrink: 0;
+}
+.nav-logo .hl { color: var(--accent); }
+.nav-search {
+  flex: 1; max-width: 420px; position: relative;
+}
+.nav-search input {
+  width: 100%; height: 38px; padding: 0 16px 0 40px;
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 20px; color: var(--text); font-size: 0.875rem;
+  outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+}
+.nav-search input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-subtle);
+}
+.nav-search input::placeholder { color: var(--text-dim); }
+.nav-search .search-icon {
+  position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+  color: var(--text-dim); pointer-events: none;
+}
+.nav-links { display: flex; gap: 4px; flex-shrink: 0; }
+.nav-links a {
+  padding: 8px 16px; border-radius: var(--radius);
+  font-size: 0.9rem; font-weight: 500; color: var(--text-secondary);
+  transition: color 0.15s, background 0.15s;
+}
+.nav-links a:hover, .nav-links a.active { color: var(--text); background: var(--bg-card); }
+.nav-user {
+  position: relative; flex-shrink: 0;
+}
+.nav-user-btn {
+  display: flex; align-items: center; gap: 8px;
+  padding: 4px 8px 4px 4px; border-radius: var(--radius-lg);
+  transition: background 0.15s;
+}
+.nav-user-btn:hover { background: var(--bg-card); }
+.nav-avatar {
+  width: 34px; height: 34px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), #4834d4);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.8rem; font-weight: 700; color: #fff;
+}
+.nav-user-name { font-size: 0.875rem; color: var(--text-secondary); }
+.nav-user-dropdown {
+  position: absolute; top: calc(100% + 8px); right: 0;
+  background: var(--bg-elevated); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 6px;
+  min-width: 160px; opacity: 0; visibility: hidden;
+  transform: translateY(-4px); transition: all 0.15s;
+  box-shadow: var(--shadow-lg);
+}
+.nav-user-dropdown.show { opacity: 1; visibility: visible; transform: translateY(0); }
+.nav-user-dropdown a {
+  display: block; padding: 10px 14px; border-radius: var(--radius-sm);
+  font-size: 0.875rem; color: var(--text-secondary); transition: all 0.12s;
+}
+.nav-user-dropdown a:hover { background: var(--bg-card); color: var(--text); }
+.nav-user-dropdown .divider { height: 1px; background: var(--border); margin: 4px 0; }
+.nav-user-dropdown .logout { color: var(--danger); }
+
+/* ===== Hero ===== */
+.hero {
+  margin-top: var(--nav-height);
+  padding: 72px 0 80px;
+  position: relative; overflow: hidden;
+}
+.hero::before {
+  content: ''; position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 70% 60% at 30% 50%, rgba(108,92,252,0.06) 0%, transparent 70%),
+    radial-gradient(ellipse 60% 50% at 75% 40%, rgba(46,204,113,0.04) 0%, transparent 70%);
+  pointer-events: none;
+}
+.hero-pattern {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0.03;
+  background-image:
+    linear-gradient(30deg, var(--accent) 1px, transparent 1px),
+    linear-gradient(-30deg, var(--accent) 1px, transparent 1px);
+  background-size: 60px 60px;
+}
+.hero-inner {
+  display: flex; align-items: center; gap: 64px;
+  position: relative; z-index: 1;
+}
+.hero-content { flex: 1; }
+.hero-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 14px; background: var(--accent-subtle);
+  border: 1px solid rgba(108,92,252,0.2); border-radius: 20px;
+  font-size: 0.8rem; font-weight: 600; color: var(--accent-hover);
+  margin-bottom: 24px; letter-spacing: 0.02em;
+}
+.hero-badge .dot {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(1.5); }
+}
+.hero h1 {
+  font-size: clamp(2.2rem, 4vw, 3.2rem); font-weight: 800;
+  line-height: 1.2; letter-spacing: -0.03em; margin-bottom: 16px;
+}
+.hero h1 .accent { color: var(--accent); }
+.hero-desc {
+  font-size: 1.05rem; color: var(--text-secondary);
+  max-width: 480px; line-height: 1.7; margin-bottom: 28px;
+}
+.hero-actions { display: flex; gap: 12px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 12px 24px; border-radius: var(--radius);
+  font-size: 0.9rem; font-weight: 600; transition: all 0.2s;
+  letter-spacing: 0.01em;
+}
+.btn-primary {
+  background: var(--accent); color: #fff;
+  box-shadow: 0 4px 20px var(--accent-glow);
+}
+.btn-primary:hover { background: var(--accent-hover); transform: translateY(-1px); }
+.btn-outline {
+  border: 1px solid var(--border-light); color: var(--text-secondary);
+}
+.btn-outline:hover { border-color: var(--accent); color: var(--text); background: var(--accent-subtle); }
+
+.hero-stats {
+  display: flex; gap: 32px; flex-shrink: 0;
+}
+.hero-stat {
+  text-align: center;
+  padding: 24px 28px; background: var(--bg-card);
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  min-width: 130px;
+}
+.hero-stat-value {
+  font-size: 2rem; font-weight: 800; color: var(--text);
+  font-variant-numeric: tabular-nums; letter-spacing: -0.01em;
+}
+.hero-stat-label { font-size: 0.8rem; color: var(--text-dim); margin-top: 4px; }
+
+/* ===== Sections ===== */
+.section { padding: 64px 0; }
+.section-header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 32px; }
+.section-title { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.01em; }
+.section-more { font-size: 0.85rem; color: var(--accent); font-weight: 500; transition: color 0.15s; }
+.section-more:hover { color: var(--accent-hover); }
+
+/* ===== Problem List Cards ===== */
+.plist-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+.plist-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); overflow: hidden;
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+  cursor: pointer;
+}
+.plist-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent);
+  box-shadow: 0 8px 30px var(--accent-glow);
+}
+.plist-cover {
+  height: 100px; position: relative; overflow: hidden;
+}
+.plist-cover.topic   { background: linear-gradient(135deg, #6c5cfc 0%, #4834d4 100%); }
+.plist-cover.interview { background: linear-gradient(135deg, #00b894 0%, #00a381 100%); }
+.plist-cover.sprint  { background: linear-gradient(135deg, #e17055 0%, #d63031 100%); }
+.plist-cover.daily   { background: linear-gradient(135deg, #fdcb6e 0%, #e17055 100%); }
+.plist-cover::after {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(circle at 80% 20%, rgba(255,255,255,0.08) 0%, transparent 60%);
+}
+.plist-cover-icon {
+  position: absolute; bottom: 12px; right: 14px;
+  font-size: 2.2rem; opacity: 0.25; z-index: 1;
+}
+.plist-body { padding: 18px 20px 20px; }
+.plist-body h3 { font-size: 1rem; font-weight: 700; margin-bottom: 6px; }
+.plist-meta { font-size: 0.8rem; color: var(--text-dim); margin-bottom: 12px; }
+.plist-progress-bar {
+  height: 4px; background: var(--bg-elevated); border-radius: 2px;
+  overflow: hidden; margin-bottom: 8px;
+}
+.plist-progress-fill {
+  height: 100%; border-radius: 2px; background: var(--accent);
+  transition: width 0.6s ease;
+}
+.plist-progress-text {
+  font-size: 0.75rem; color: var(--text-dim);
+  display: flex; justify-content: space-between;
+}
+
+/* ===== Problems Table ===== */
+.table-wrap {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); overflow: hidden;
+}
+table { width: 100%; border-collapse: collapse; }
+thead { border-bottom: 1px solid var(--border); }
+th {
+  padding: 14px 18px; text-align: left;
+  font-size: 0.8rem; font-weight: 600; color: var(--text-dim);
+  text-transform: uppercase; letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+td { padding: 13px 18px; font-size: 0.9rem; border-bottom: 1px solid rgba(37,42,69,0.5); }
+tr:last-child td { border-bottom: none; }
+tbody tr { transition: background 0.12s; }
+tbody tr:hover { background: var(--bg-card-hover); }
+.status-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 50%; font-size: 0.7rem;
+}
+.status-ac { background: var(--success-subtle); color: var(--success); }
+.status-na { background: transparent; color: var(--text-dim); border: 1px solid var(--text-dim); }
+.problem-title { font-weight: 600; cursor: pointer; transition: color 0.12s; }
+.problem-title:hover { color: var(--accent); }
+.difficulty {
+  display: inline-block; padding: 3px 10px; border-radius: 12px;
+  font-size: 0.75rem; font-weight: 600; letter-spacing: 0.02em;
+}
+.difficulty.easy { background: var(--diff-easy-bg); color: var(--diff-easy); }
+.difficulty.medium { background: var(--diff-medium-bg); color: var(--diff-medium); }
+.difficulty.hard { background: var(--diff-hard-bg); color: var(--diff-hard); }
+.pass-rate { font-variant-numeric: tabular-nums; font-family: var(--font-mono); font-size: 0.8rem; }
+.tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.tag {
+  display: inline-block; padding: 3px 10px; background: var(--bg-elevated);
+  border-radius: var(--radius-sm); font-size: 0.75rem; color: var(--text-secondary);
+}
+
+/* ===== Lower Grid ===== */
+.lower-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+
+/* ===== Ranking ===== */
+.rank-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 24px;
+}
+.rank-list { display: flex; flex-direction: column; gap: 2px; }
+.rank-item {
+  display: flex; align-items: center; gap: 14px;
+  padding: 12px 14px; border-radius: var(--radius);
+  transition: background 0.12s;
+}
+.rank-item:hover { background: var(--bg-card-hover); }
+.rank-num {
+  width: 28px; text-align: center;
+  font-size: 0.9rem; font-weight: 700; color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.rank-num.podium { color: var(--text); }
+.rank-num.gold   { color: #f0b330; }
+.rank-num.silver { color: #a0a8c0; }
+.rank-num.bronze { color: #cd7f32; }
+.rank-avatar {
+  width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.75rem; font-weight: 700; color: #fff;
+}
+.rank-info { flex: 1; min-width: 0; }
+.rank-name { font-size: 0.9rem; font-weight: 600; }
+.rank-school { font-size: 0.75rem; color: var(--text-dim); margin-top: 1px; }
+.rank-count { font-size: 0.9rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+/* ===== Recent Submissions ===== */
+.recent-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 24px;
+}
+.recent-list { display: flex; flex-direction: column; gap: 2px; }
+.recent-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 14px; border-radius: var(--radius);
+  transition: background 0.12s;
+}
+.recent-item:hover { background: var(--bg-card-hover); }
+.recent-result {
+  padding: 4px 10px; border-radius: 12px;
+  font-size: 0.75rem; font-weight: 700; letter-spacing: 0.03em;
+  flex-shrink: 0;
+}
+.recent-result.ac { background: var(--success-subtle); color: var(--success); }
+.recent-result.wa { background: var(--danger-subtle); color: var(--danger); }
+.recent-result.tle { background: var(--warning-subtle); color: var(--warning); }
+.recent-name { flex: 1; font-size: 0.875rem; font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-time { font-size: 0.75rem; color: var(--text-dim); flex-shrink: 0; }
+
+/* ===== Footer ===== */
+.footer {
+  padding: 32px 0; border-top: 1px solid var(--border);
+  text-align: center; color: var(--text-dim); font-size: 0.8rem;
+}
+.footer span { color: var(--accent); font-weight: 600; }
+
+/* ===== Responsive ===== */
+@media (max-width: 1024px) {
+  .plist-grid { grid-template-columns: repeat(2, 1fr); }
+  .hero-inner { flex-direction: column; gap: 40px; }
+  .hero-stats { width: 100%; justify-content: center; flex-wrap: wrap; }
+  .hero-content { text-align: center; }
+  .hero-desc { max-width: 100%; }
+  .hero-actions { justify-content: center; }
+}
+@media (max-width: 768px) {
+  .nav-links { display: none; }
+  .nav-search { max-width: 200px; }
+  .plist-grid { grid-template-columns: 1fr; }
+  .lower-grid { grid-template-columns: 1fr; }
+  table { font-size: 0.8rem; }
+  th, td { padding: 10px 10px; }
+  .hero-stats { gap: 16px; }
+  .hero-stat { padding: 18px 20px; min-width: 100px; }
+  .hero-stat-value { font-size: 1.5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== Navigation ===== -->
+<nav class="nav">
+  <div class="nav-inner">
+    <a href="#" class="nav-logo"><span class="hl">h</span>-oj</a>
+    <div class="nav-search">
+      <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+      <input type="text" placeholder="搜索题目、题单...">
+    </div>
+    <div class="nav-links">
+      <a href="#" class="active">题库</a>
+      <a href="#">题单</a>
+      <a href="#">排行榜</a>
+    </div>
+    <div class="nav-user" id="userMenu">
+      <button class="nav-user-btn" id="userBtn">
+        <div class="nav-avatar">U</div>
+        <span class="nav-user-name">用户名</span>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="nav-user-dropdown" id="userDropdown">
+        <a href="#">个人中心</a>
+        <a href="#">我的提交</a>
+        <div class="divider"></div>
+        <a href="#" style="color:var(--accent)">管理后台</a>
+        <div class="divider"></div>
+        <a href="#" class="logout">退出登录</a>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- ===== Hero ===== -->
+<section class="hero">
+  <div class="hero-pattern"></div>
+  <div class="container hero-inner">
+    <div class="hero-content">
+      <div class="hero-badge"><span class="dot"></span>微服务架构 · 容器化判题</div>
+      <h1>刷题备战<span class="accent">秋招</span><br>从这里开始</h1>
+      <p class="hero-desc">基于 Spring Cloud 微服务架构的在线判题平台，支持 Java / C++ / Python3 三种语言，WebSocket 实时推送判题结果，助你高效备战技术面试。</p>
+      <div class="hero-actions">
+        <a href="#" class="btn btn-primary">开始刷题</a>
+        <a href="#" class="btn btn-outline">浏览题单</a>
+      </div>
+    </div>
+    <div class="hero-stats">
+      <div class="hero-stat">
+        <div class="hero-stat-value">128</div>
+        <div class="hero-stat-label">题目总数</div>
+      </div>
+      <div class="hero-stat">
+        <div class="hero-stat-value">8.6k</div>
+        <div class="hero-stat-label">提交总数</div>
+      </div>
+      <div class="hero-stat">
+        <div class="hero-stat-value">62.4<span style="font-size:1rem">%</span></div>
+        <div class="hero-stat-label">总通过率</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Recommended Problem Lists ===== -->
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <h2 class="section-title">推荐题单</h2>
+      <a href="#" class="section-more">查看全部 &rarr;</a>
+    </div>
+    <div class="plist-grid">
+      <div class="plist-card">
+        <div class="plist-cover topic">
+          <span class="plist-cover-icon">{ }</span>
+        </div>
+        <div class="plist-body">
+          <h3>动态规划专题</h3>
+          <div class="plist-meta">24 道题目 · 专题训练</div>
+          <div class="plist-progress-bar"><div class="plist-progress-fill" style="width:35%"></div></div>
+          <div class="plist-progress-text"><span>已完成 8 / 24</span><span>35%</span></div>
+        </div>
+      </div>
+      <div class="plist-card">
+        <div class="plist-cover interview">
+          <span class="plist-cover-icon">&lt;/&gt;</span>
+        </div>
+        <div class="plist-body">
+          <h3>大厂面试高频</h3>
+          <div class="plist-meta">50 道题目 · 面试高频</div>
+          <div class="plist-progress-bar"><div class="plist-progress-fill" style="width:18%"></div></div>
+          <div class="plist-progress-text"><span>已完成 9 / 50</span><span>18%</span></div>
+        </div>
+      </div>
+      <div class="plist-card">
+        <div class="plist-cover sprint">
+          <span class="plist-cover-icon">//</span>
+        </div>
+        <div class="plist-body">
+          <h3>秋招冲刺 2026</h3>
+          <div class="plist-meta">30 道题目 · 秋招冲刺</div>
+          <div class="plist-progress-bar"><div class="plist-progress-fill" style="width:0%"></div></div>
+          <div class="plist-progress-text"><span>已完成 0 / 30</span><span>0%</span></div>
+        </div>
+      </div>
+      <div class="plist-card">
+        <div class="plist-cover daily">
+          <span class="plist-cover-icon">#</span>
+        </div>
+        <div class="plist-body">
+          <h3>每日一题 · 7月</h3>
+          <div class="plist-meta">27 道题目 · 每日一题</div>
+          <div class="plist-progress-bar"><div class="plist-progress-fill" style="width:70%"></div></div>
+          <div class="plist-progress-text"><span>已完成 19 / 27</span><span>70%</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Hot Problems ===== -->
+<section class="section" style="padding-top:0">
+  <div class="container">
+    <div class="section-header">
+      <h2 class="section-title">热门题目</h2>
+      <a href="#" class="section-more">查看全部 &rarr;</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:48px">状态</th>
+            <th>题目标题</th>
+            <th style="width:80px">难度</th>
+            <th style="width:90px">通过率</th>
+            <th>标签</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="status-icon status-ac">&check;</span></td>
+            <td><span class="problem-title">1. 两数之和</span></td>
+            <td><span class="difficulty easy">简单</span></td>
+            <td><span class="pass-rate">52.3%</span></td>
+            <td><div class="tags"><span class="tag">数组</span><span class="tag">哈希表</span></div></td>
+          </tr>
+          <tr>
+            <td><span class="status-icon status-ac">&check;</span></td>
+            <td><span class="problem-title">2. 无重复字符的最长子串</span></td>
+            <td><span class="difficulty medium">中等</span></td>
+            <td><span class="pass-rate">38.7%</span></td>
+            <td><div class="tags"><span class="tag">滑动窗口</span><span class="tag">哈希表</span><span class="tag">字符串</span></div></td>
+          </tr>
+          <tr>
+            <td><span class="status-icon status-na">?</span></td>
+            <td><span class="problem-title">3. 反转链表</span></td>
+            <td><span class="difficulty easy">简单</span></td>
+            <td><span class="pass-rate">71.2%</span></td>
+            <td><div class="tags"><span class="tag">链表</span><span class="tag">递归</span></div></td>
+          </tr>
+          <tr>
+            <td><span class="status-icon status-na">?</span></td>
+            <td><span class="problem-title">4. 二叉树的中序遍历</span></td>
+            <td><span class="difficulty medium">中等</span></td>
+            <td><span class="pass-rate">65.8%</span></td>
+            <td><div class="tags"><span class="tag">二叉树</span><span class="tag">栈</span><span class="tag">深度优先搜索</span></div></td>
+          </tr>
+          <tr>
+            <td><span class="status-icon status-ac">&check;</span></td>
+            <td><span class="problem-title">5. 最长回文子串</span></td>
+            <td><span class="difficulty medium">中等</span></td>
+            <td><span class="pass-rate">33.4%</span></td>
+            <td><div class="tags"><span class="tag">动态规划</span><span class="tag">字符串</span></div></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Ranking + Recent ===== -->
+<section class="section" style="padding-top:0">
+  <div class="container">
+    <div class="lower-grid">
+      <div class="rank-card">
+        <div class="section-header" style="margin-bottom:16px">
+          <h2 class="section-title">全站排行榜</h2>
+          <a href="#" class="section-more">完整榜单 &rarr;</a>
+        </div>
+        <div class="rank-list">
+          <div class="rank-item">
+            <span class="rank-num podium gold">1</span>
+            <div class="rank-avatar" style="background:linear-gradient(135deg,#f0b330,#e17055)">CK</div>
+            <div class="rank-info">
+              <div class="rank-name">CodeKing</div>
+              <div class="rank-school">清华大学</div>
+            </div>
+            <span class="rank-count">112</span>
+          </div>
+          <div class="rank-item">
+            <span class="rank-num podium silver">2</span>
+            <div class="rank-avatar" style="background:linear-gradient(135deg,#a0a8c0,#6c7a9a)">AD</div>
+            <div class="rank-info">
+              <div class="rank-name">AlgoDancer</div>
+              <div class="rank-school">北京大学</div>
+            </div>
+            <span class="rank-count">98</span>
+          </div>
+          <div class="rank-item">
+            <span class="rank-num podium bronze">3</span>
+            <div class="rank-avatar" style="background:linear-gradient(135deg,#cd7f32,#a0522d)">BC</div>
+            <div class="rank-info">
+              <div class="rank-name">ByteCrusher</div>
+              <div class="rank-school">浙江大学</div>
+            </div>
+            <span class="rank-count">87</span>
+          </div>
+          <div class="rank-item">
+            <span class="rank-num">4</span>
+            <div class="rank-avatar" style="background:linear-gradient(135deg,#6c5cfc,#4834d4)">PM</div>
+            <div class="rank-info">
+              <div class="rank-name">PythonMaster</div>
+              <div class="rank-school">上海交通大学</div>
+            </div>
+            <span class="rank-count">74</span>
+          </div>
+          <div class="rank-item">
+            <span class="rank-num">5</span>
+            <div class="rank-avatar" style="background:linear-gradient(135deg,#00b894,#00a381)">JH</div>
+            <div class="rank-info">
+              <div class="rank-name">JavaHero</div>
+              <div class="rank-school">华中科技大学</div>
+            </div>
+            <span class="rank-count">68</span>
+          </div>
+        </div>
+      </div>
+      <div class="recent-card">
+        <div class="section-header" style="margin-bottom:16px">
+          <h2 class="section-title">最近提交</h2>
+          <a href="#" class="section-more">查看全部 &rarr;</a>
+        </div>
+        <div class="recent-list">
+          <div class="recent-item">
+            <span class="recent-result ac">AC</span>
+            <span class="recent-name">最长回文子串</span>
+            <span class="recent-time">2 分钟前</span>
+          </div>
+          <div class="recent-item">
+            <span class="recent-result wa">WA</span>
+            <span class="recent-name">无重复字符的最长子串</span>
+            <span class="recent-time">8 分钟前</span>
+          </div>
+          <div class="recent-item">
+            <span class="recent-result ac">AC</span>
+            <span class="recent-name">反转链表</span>
+            <span class="recent-time">15 分钟前</span>
+          </div>
+          <div class="recent-item">
+            <span class="recent-result tle">TLE</span>
+            <span class="recent-name">二叉树的中序遍历</span>
+            <span class="recent-time">23 分钟前</span>
+          </div>
+          <div class="recent-item">
+            <span class="recent-result ac">AC</span>
+            <span class="recent-name">两数之和</span>
+            <span class="recent-time">36 分钟前</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Footer ===== -->
+<footer class="footer">
+  <div class="container">
+    <p>&copy; 2026 <span>h-oj</span> — 微服务在线判题平台 · 秋招备战利器</p>
+  </div>
+</footer>
+
+<script>
+// Simple dropdown toggle
+document.getElementById('userBtn').addEventListener('click', function(e) {
+  e.stopPropagation();
+  document.getElementById('userDropdown').classList.toggle('show');
+});
+document.addEventListener('click', function() {
+  document.getElementById('userDropdown').classList.remove('show');
+});
+</script>
+</body>
+</html>

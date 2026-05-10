@@ -1,0 +1,29 @@
+{
+  "doc_id": "docs/reviews/review-oj-platform-2026-07-27",
+  "status": "open",
+  "version": 1,
+  "checkpoint": {
+    "last_reviewed_file_idx": 37,
+    "issues_summary": {
+      "total": 14,
+      "open": 14,
+      "fixed": 0,
+      "reopened": 0
+    },
+    "generated_files": []
+  },
+  "meta": {
+    "task_id": "T010-T011",
+    "review_seq": 1,
+    "review_status": "open"
+  },
+  "metrics": {
+    "total_issues": 14,
+    "issues_by_severity": {
+      "critical": 3,
+      "high": 3,
+      "medium": 4,
+      "low": 4
+    }
+  }
+}

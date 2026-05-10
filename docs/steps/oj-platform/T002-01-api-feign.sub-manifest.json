@@ -1,0 +1,31 @@
+{
+  "doc_id": "docs/steps/oj-platform/T002-01-api-feign",
+  "status": "completed",
+  "version": 2,
+  "checkpoint": {
+    "last_completed_todo_idx": 1,
+    "generated_files": [
+      "oj-api/src/main/java/com/example/api/dto/UserDTO.java",
+      "oj-api/src/main/java/com/example/api/dto/ProblemDTO.java",
+      "oj-api/src/main/java/com/example/api/dto/SubmissionDTO.java",
+      "oj-api/src/main/java/com/example/api/dto/ProblemListDTO.java",
+      "oj-api/src/main/java/com/example/api/client/SystemClient.java",
+      "oj-api/src/main/java/com/example/api/client/JudgeClient.java",
+      "oj-api/src/main/java/com/example/api/fallback/SystemClientFallback.java",
+      "oj-api/src/main/java/com/example/api/fallback/JudgeClientFallback.java"
+    ]
+  },
+  "meta": {
+    "task_id": "T002",
+    "step_index": 1,
+    "step_name": "oj-api DTO 与 Feign 接口定义",
+    "developer": "DEV-01",
+    "todo_completion": { "total": 2, "completed": 2 }
+  },
+  "metrics": {
+    "actual_files_added": 8,
+    "actual_lines_added": 200,
+    "unit_tests_count": 0,
+    "unit_test_coverage_pct": 0
+  }
+}

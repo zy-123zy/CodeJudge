@@ -1,0 +1,35 @@
+{
+  "doc_id": "docs/steps/oj-platform/T010-01-project-init-layout",
+  "status": "completed",
+  "version": 1,
+  "checkpoint": {
+    "last_completed_todo_idx": 4,
+    "generated_files": [
+      "oj-frontend/package.json",
+      "oj-frontend/vite.config.ts",
+      "oj-frontend/tsconfig.json",
+      "oj-frontend/index.html",
+      "oj-frontend/src/main.ts",
+      "oj-frontend/src/App.vue",
+      "oj-frontend/src/router/index.ts",
+      "oj-frontend/src/store/user.ts",
+      "oj-frontend/src/utils/request.ts",
+      "oj-frontend/src/utils/websocket.ts",
+      "oj-frontend/src/components/Layout.vue",
+      "oj-frontend/src/styles/global.css"
+    ]
+  },
+  "meta": {
+    "task_id": "T010",
+    "step_index": 1,
+    "step_name": "前端 Vite 项目初始化与全局布局",
+    "developer": "DEV-01",
+    "todo_completion": { "total": 5, "completed": 5 }
+  },
+  "metrics": {
+    "actual_files_added": 12,
+    "actual_lines_added": 380,
+    "unit_tests_count": 0,
+    "unit_test_coverage_pct": 0
+  }
+}

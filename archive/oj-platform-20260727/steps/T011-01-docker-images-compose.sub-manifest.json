@@ -1,0 +1,27 @@
+{
+  "doc_id": "docs/steps/oj-platform/T011-01-docker-images-compose",
+  "status": "completed",
+  "version": 1,
+  "checkpoint": {
+    "last_completed_todo_idx": 1,
+    "generated_files": [
+      "docker/judge-java/Dockerfile",
+      "docker/judge-cpp/Dockerfile",
+      "docker/judge-python/Dockerfile",
+      "docker-compose.yml"
+    ]
+  },
+  "meta": {
+    "task_id": "T011",
+    "step_index": 1,
+    "step_name": "判题 Docker 镜像与 docker-compose 中间件编排",
+    "developer": "DEV-01",
+    "todo_completion": { "total": 2, "completed": 2 }
+  },
+  "metrics": {
+    "actual_files_added": 4,
+    "actual_lines_added": 120,
+    "unit_tests_count": 0,
+    "unit_test_coverage_pct": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "doc_id": "docs/prd/prd",
+  "status": "approved",
+  "version": 1,
+  "checkpoint": {},
+  "meta": {
+    "ba_phase_done": true,
+    "prototype_status": "done",
+    "scope_frozen": true
+  },
+  "metrics": {}
+}

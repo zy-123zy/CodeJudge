@@ -1,0 +1,32 @@
+---
+harness:
+  doc_id: "openspec/changes/oj-platform/batches"
+  status: "approved"
+  version: 1
+---
+
+# 批次规划 — oj-platform
+
+> 触发原因：总 Step 数 36 > 30，按 ARCH 规则进行分批。
+
+| 批次 | 包含 Task | Step 数 | 说明 |
+|:---:|-----------|:---:|------|
+| B01 | T001 | 5 | 公共基础层（所有 common 模块 Java 源码） |
+| B02 | T002, T003 | 6 | 接口层+网关 + 用户系统 |
+| B03 | T004 | 5 | 题目管理（CRUD/标签/筛选/测试用例） |
+| B04 | T005, T006 | 6 | 题单系统 + 搜索功能 |
+| B05 | T007, T008, T009 | 7 | 排行榜 + 判题服务 + 定时任务 |
+| B06 | T010, T011 | 7 | 前端 SPA + Docker 镜像与集成验证 |
+
+## 跨批依赖
+
+| 批次 | 依赖前一/前二批的 | 依赖内容 |
+|:---:|------|------|
+| B01 | — | 无前置依赖 |
+| B02 | B01 | oj-common-core（R/异常/常量）、oj-common-security（JWT/鉴权）、oj-common-mybatis、oj-common-redis |
+| B03 | B02 | oj-api DTO、User Entity（创建者字段引用 userId） |
+| B04 | B03 | oj-api DTO、Problem Entity、Tag Entity（多对多关联） |
+| B05 | B04 | Problem Entity（查询题目详情）、oj-api Feign Client（跨模块调用）、Common RabbitMQ 配置 |
+| B06 | B05 | 所有后端 API 接口定义（按接口文档开发前端） |
+
+> 跨批依赖仅限接口/Entity/Model 级别，禁止依赖具体实现代码。

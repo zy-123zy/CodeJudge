@@ -1,0 +1,22 @@
+{
+  "doc_id": "openspec/changes/oj-platform/proposal",
+  "status": "approved",
+  "version": 1,
+  "checkpoint": {},
+  "meta": {
+    "capabilities": [
+      "common-foundation",
+      "api-gateway",
+      "user-system",
+      "problem-management",
+      "problem-list-system",
+      "search-functionality",
+      "leaderboard",
+      "judge-service",
+      "frontend-spa"
+    ],
+    "num_decisions": 0,
+    "num_risks": 0
+  },
+  "metrics": {}
+}

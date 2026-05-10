@@ -1,6 +1,5 @@
 server:
   port: 9202
-# Spring
 spring:
   application:
     name: oj-judge
@@ -10,13 +9,22 @@ spring:
     nacos:
       discovery:
         namespace: 3ec50842-a66e-41b4-a39e-6321b7f9bd5d
-        server-addr: http://安装nacos的云服务器内网ip:8848
+        server-addr: 192.168.199.204:8848
         username: nacos
-        password: nacosbitoj_8
-        ip: ${HOST_IP}
+        password: nacos
       config:
         namespace: 3ec50842-a66e-41b4-a39e-6321b7f9bd5d
-        server-addr: http://你安装nacos的云服务器内网ip:8848
+        server-addr: 192.168.199.204:8848
         file-extension: yaml
         username: nacos
-        password: nacosbitoj_8
+        password: nacos
+
+oj:
+  security:
+    internal-token: hoj-internal-secret-token
+
+jwt:
+  secret: hoj-jwt-secret-key-at-least-64-characters-long-for-hmac-sha256-signing-2026
+  expire-minutes: 720
+  header: Authorization
+  prefix: "Bearer "

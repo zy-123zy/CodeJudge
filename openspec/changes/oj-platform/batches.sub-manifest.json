@@ -1,0 +1,18 @@
+{
+  "doc_id": "openspec/changes/oj-platform/batches",
+  "status": "approved",
+  "version": 1,
+  "checkpoint": {},
+  "meta": {
+    "total_batches": 6,
+    "batches": [
+      {"id": "B01", "tasks": ["T001"], "step_count": 5, "description": "公共基础层"},
+      {"id": "B02", "tasks": ["T002", "T003"], "step_count": 6, "description": "接口层+网关 + 用户系统"},
+      {"id": "B03", "tasks": ["T004"], "step_count": 5, "description": "题目管理"},
+      {"id": "B04", "tasks": ["T005", "T006"], "step_count": 6, "description": "题单系统 + 搜索功能"},
+      {"id": "B05", "tasks": ["T007", "T008", "T009"], "step_count": 7, "description": "排行榜 + 判题服务 + 定时任务"},
+      {"id": "B06", "tasks": ["T010", "T011"], "step_count": 7, "description": "前端 SPA + Docker 镜像与集成验证"}
+    ]
+  },
+  "metrics": {}
+}

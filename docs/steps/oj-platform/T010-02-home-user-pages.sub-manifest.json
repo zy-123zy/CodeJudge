@@ -1,0 +1,28 @@
+{
+  "doc_id": "docs/steps/oj-platform/T010-02-home-user-pages",
+  "status": "completed",
+  "version": 1,
+  "checkpoint": {
+    "last_completed_todo_idx": 3,
+    "generated_files": [
+      "oj-frontend/src/views/Home.vue",
+      "oj-frontend/src/views/Login.vue",
+      "oj-frontend/src/views/Register.vue",
+      "oj-frontend/src/views/PersonalCenter.vue",
+      "oj-frontend/src/api/user.ts"
+    ]
+  },
+  "meta": {
+    "task_id": "T010",
+    "step_index": 2,
+    "step_name": "首页与用户系统页面",
+    "developer": "DEV-01",
+    "todo_completion": { "total": 4, "completed": 4 }
+  },
+  "metrics": {
+    "actual_files_added": 5,
+    "actual_lines_added": 360,
+    "unit_tests_count": 0,
+    "unit_test_coverage_pct": 0
+  }
+}
