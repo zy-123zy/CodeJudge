@@ -18,6 +18,9 @@ public final class RedisKey {
     /** 题单进度缓存 */
     public static final String PROBLEM_LIST_PROGRESS = "problem-list:progress:";
 
+    /** 题单完成去重标记（user:list -> 1） */
+    public static final String PROBLEM_LIST_COMPLETED = "problem-list:completed:";
+
     /** 全站排行榜 */
     public static final String LEADERBOARD_ALL = "leaderboard:all";
 
@@ -68,6 +71,13 @@ public final class RedisKey {
      */
     public static String userStatsKey(Object userId) {
         return USER_STATS + userId;
+    }
+
+    /**
+     * 构建题单完成去重 key
+     */
+    public static String problemListCompletedKey(Object userId, Object listId) {
+        return PROBLEM_LIST_COMPLETED + userId + ":" + listId;
     }
 
     /**

@@ -11,11 +11,31 @@ interface R<T = any> {
 const instance: AxiosInstance = axios.create({
   baseURL: '/api',
   timeout: 30000,
+  // Spring 使用 @RequestParam List<String> 绑定重复参数，axios 默认的 tagIds[] 格式无法识别
+  paramsSerializer: {
+    serialize(params) {
+      const search = new URLSearchParams();
+      Object.entries(params ?? {}).forEach(([key, value]) => {
+        if (value === null || value === undefined || value === '') return;
+        if (Array.isArray(value)) {
+          value.forEach((item) => {
+            if (item !== null && item !== undefined && item !== '') {
+              search.append(key, String(item));
+            }
+          });
+        } else {
+          search.append(key, String(value));
+        }
+      });
+      return search.toString();
+    },
+  },
 });
 
 // Store the pinia reference after it's created in main.ts
 let piniaRef: any = null;
 let routerRef: any = null;
+let unauthorizedHandler: (() => void) | null = null;
 
 export function setPinia(pinia: any) {
   piniaRef = pinia;
@@ -23,6 +43,18 @@ export function setPinia(pinia: any) {
 
 export function setRouter(router: any) {
   routerRef = router;
+}
+
+export function setUnauthorizedHandler(handler: () => void) {
+  unauthorizedHandler = handler;
+}
+
+function handleUnauthorized() {
+  localStorage.removeItem('token');
+  unauthorizedHandler?.();
+  if (routerRef) {
+    routerRef.push('/login');
+  }
 }
 
 // Request interceptor: attach JWT token from localStorage directly
@@ -45,10 +77,7 @@ instance.interceptors.response.use(
   (response: AxiosResponse<R>) => {
     const data = response.data;
     if (data.code === 401) {
-      localStorage.removeItem('token');
-      if (routerRef) {
-        routerRef.push('/login');
-      }
+      handleUnauthorized();
       return Promise.reject(new Error(data.message || 'Unauthorized'));
     }
     if (data.code !== 200) {
@@ -59,10 +88,7 @@ instance.interceptors.response.use(
   },
   (error) => {
     if (error.response?.status === 401) {
-      localStorage.removeItem('token');
-      if (routerRef) {
-        routerRef.push('/login');
-      }
+      handleUnauthorized();
     }
     return Promise.reject(error);
   }

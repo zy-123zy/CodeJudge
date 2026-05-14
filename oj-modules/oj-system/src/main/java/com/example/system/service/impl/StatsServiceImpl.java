@@ -65,8 +65,8 @@ public class StatsServiceImpl implements StatsService {
         }
 
         // 3. 组装统计结果
-        int passCount = user.getPassCount() != null ? user.getPassCount() : 0;
-        int submitCount = user.getSubmitCount() != null ? user.getSubmitCount() : 0;
+        int passCount = submissionMapper.countDistinctAcceptedProblemsByUserId(userId);
+        long submitCount = submissionMapper.countByUserId(userId);
         double acRate = submitCount > 0 ? (double) passCount / submitCount * 100.0 : 0.0;
 
         // 难度分布（从用户表中获取，后续可扩展为独立查询）
@@ -88,7 +88,7 @@ public class StatsServiceImpl implements StatsService {
 
         UserStatsResp stats = UserStatsResp.builder()
                 .passCount(passCount)
-                .submitCount(submitCount)
+                .submitCount((int) submitCount)
                 .acRate(Math.round(acRate * 10.0) / 10.0) // 保留 1 位小数
                 .difficultyDistribution(difficultyDistribution)
                 .build();

@@ -3,10 +3,10 @@
       <h1 class="page-title page-header">用户管理</h1>
 
       <div class="admin-toolbar">
-        <n-input v-model:value="searchUsername" placeholder="搜索用户名..." clearable style="width: 200px" @keydown.enter="loadUsers" />
+        <n-input v-model:value="searchUsername" placeholder="搜索用户名..." clearable style="width: 200px" @keydown.enter="loadUsers()" />
         <n-select v-model:value="filterRole" :options="roleOptions" placeholder="角色筛选" clearable style="width: 120px" />
         <n-select v-model:value="filterStatus" :options="statusOptions" placeholder="状态筛选" clearable style="width: 120px" />
-        <n-button @click="loadUsers">刷新</n-button>
+        <n-button @click="loadUsers()">刷新</n-button>
       </div>
 
       <div class="card">

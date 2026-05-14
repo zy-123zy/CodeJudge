@@ -5,6 +5,7 @@ import com.example.common.core.constant.RedisKey;
 import com.example.common.core.utils.WeekMonthUtils;
 import com.example.system.entity.Submission;
 import com.example.system.mapper.SubmissionMapper;
+import com.example.system.service.ProblemListService;
 import com.example.system.service.ProblemService;
 import com.rabbitmq.client.Channel;
 import org.slf4j.Logger;
@@ -17,8 +18,11 @@ import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * Consumes judge.result.notify and closes the stats/leaderboard/ES update chain.
@@ -30,6 +34,9 @@ public class JudgeResultNotifyConsumer {
 
     @Autowired
     private ProblemService problemService;
+
+    @Autowired
+    private ProblemListService problemListService;
 
     @Autowired
     private SubmissionMapper submissionMapper;
@@ -72,9 +79,14 @@ public class JudgeResultNotifyConsumer {
 
         try {
             problemService.incrementSubmitCount(problemId, userId);
-            if ("accepted".equals(status)
-                    && problemService.incrementPassCount(problemId, userId, submissionId)) {
-                updateLeaderboardOnFirstAc(userId, problemId, msg);
+            if ("accepted".equals(status)) {
+                boolean firstAc = problemService.incrementPassCount(problemId, userId, submissionId);
+                // 每次 AC 都检查题单完成状态；Redis 标记保证每个用户每题单只计一次
+                problemListService.incrementCompleteIfAllSolved(
+                        userId, extractProblemListIds(msg.get("problemListIds")));
+                if (firstAc) {
+                    updateLeaderboardOnFirstAc(userId, problemId, msg);
+                }
             }
 
             try {
@@ -107,6 +119,16 @@ public class JudgeResultNotifyConsumer {
             }
         }
         log.info("leaderboard updated on first AC, userId={}, problemId={}", userId, problemId);
+    }
+
+    private List<String> extractProblemListIds(Object raw) {
+        if (!(raw instanceof List)) {
+            return Collections.emptyList();
+        }
+        return ((List<?>) raw).stream()
+                .filter(Objects::nonNull)
+                .map(String::valueOf)
+                .collect(Collectors.toList());
     }
 
     private void ack(Channel channel, long deliveryTag) {

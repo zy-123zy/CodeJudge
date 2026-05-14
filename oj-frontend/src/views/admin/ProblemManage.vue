@@ -4,10 +4,10 @@
 
       <!-- Toolbar -->
       <div class="admin-toolbar">
-        <n-input v-model:value="searchTitle" placeholder="搜索题目标题..." clearable style="width: 240px" @keydown.enter="loadProblems" />
+        <n-input v-model:value="searchTitle" placeholder="搜索题目标题..." clearable style="width: 240px" @keydown.enter="loadProblems()" />
         <n-select v-model:value="filterDifficulty" :options="diffOptions" placeholder="难度筛选" clearable style="width: 120px" />
         <n-button type="primary" @click="showCreateDialog">新建题目</n-button>
-        <n-button @click="loadProblems">刷新</n-button>
+        <n-button @click="loadProblems()">刷新</n-button>
       </div>
 
       <!-- Table -->
@@ -61,6 +61,15 @@
               </n-switch>
             </n-form-item-gi>
           </n-grid>
+          <n-form-item label="标签">
+            <n-select
+              v-model:value="selectedTagIds"
+              multiple
+              clearable
+              :options="tagOptions"
+              placeholder="选择标签（可多选）"
+            />
+          </n-form-item>
         </n-form>
         <template #footer>
           <div class="dialog-footer">
@@ -113,7 +122,7 @@ import {
   NInput, NSelect, NButton, NDataTable, NTag, NPagination, NModal, NForm, NFormItem, NFormItemGi,
   NGrid, NInputNumber, NSwitch, useMessage, useDialog, type DataTableColumn,
 } from 'naive-ui';
-import { getProblemList, createProblem, updateProblem, deleteProblem, getTestCases, addTestCase, updateTestCase, deleteTestCase } from '@/api/problem';
+import { getProblemList, getProblemById, createProblem, updateProblem, deleteProblem, getTestCases, addTestCase, updateTestCase, deleteTestCase, listTags } from '@/api/problem';
 
 const message = useMessage();
 const dialog = useDialog();
@@ -149,6 +158,9 @@ const form = ref({
   difficulty: 'easy',
   isPublic: 1,
 });
+
+const selectedTagIds = ref<string[]>([]);
+const tagOptions = ref<any[]>([]);
 
 const tcForm = ref({
   input: '',
@@ -210,8 +222,26 @@ async function loadProblems(p: number = page.value) {
     problems.value = res?.records || [];
     total.value = res?.total || 0;
     page.value = p;
-  } catch { problems.value = []; }
+  } catch (e: any) {
+    message.error(e?.response?.data?.message || e?.message || '加载题目失败');
+    problems.value = [];
+  }
   finally { loading.value = false; }
+}
+
+async function loadTagOptions() {
+  try {
+    const grouped = await listTags();
+    const flatOptions: { label: string; value: string }[] = [];
+    Object.entries(grouped || {}).forEach(([, tags]) => {
+      (tags || []).forEach((tag: any) => {
+        flatOptions.push({ label: tag.name, value: tag.id });
+      });
+    });
+    tagOptions.value = flatOptions;
+  } catch {
+    tagOptions.value = [];
+  }
 }
 
 function showCreateDialog() {
@@ -221,10 +251,11 @@ function showCreateDialog() {
     title: '', description: '', inputDesc: '', outputDesc: '', hint: '',
     timeLimit: 1000, memoryLimit: 262144, difficulty: 'easy', isPublic: 1,
   });
+  selectedTagIds.value = [];
   dialogVisible.value = true;
 }
 
-function showEditDialog(row: any) {
+async function showEditDialog(row: any) {
   dialogTitle.value = '编辑题目';
   editingId.value = row.id;
   Object.assign(form.value, {
@@ -233,6 +264,13 @@ function showEditDialog(row: any) {
     timeLimit: row.timeLimit || 1000, memoryLimit: row.memoryLimit || 262144,
     difficulty: row.difficulty || 'easy', isPublic: row.isPublic ?? 1,
   });
+  selectedTagIds.value = [];
+  try {
+    const detail = await getProblemById(row.id);
+    selectedTagIds.value = (detail?.tags || []).map((tag: any) => tag.id);
+  } catch {
+    // 标签加载失败不阻塞编辑，可重新选择
+  }
   dialogVisible.value = true;
 }
 
@@ -249,6 +287,7 @@ async function handleSave() {
       memoryLimit: form.value.memoryLimit,
       difficulty: form.value.difficulty,
       isPublic: form.value.isPublic,
+      tagIds: selectedTagIds.value,
     };
 
     if (editingId.value) {
@@ -330,7 +369,10 @@ async function handleDeleteTestCase(row: any) {
 
 function handlePageChange(p: number) { loadProblems(p); }
 
-onMounted(() => loadProblems());
+onMounted(() => {
+  loadProblems();
+  loadTagOptions();
+});
 </script>
 
 <style scoped>

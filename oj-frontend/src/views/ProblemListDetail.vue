@@ -29,6 +29,7 @@
         <div class="progress-info">
           <span class="progress-label">完成进度</span>
           <span class="progress-text">{{ progress.passedCount || 0 }} / {{ progress.totalCount || 0 }}</span>
+          <n-tag v-if="isCompleted" :bordered="false" size="small" type="success">已完成</n-tag>
         </div>
         <div class="progress-bar-bg">
           <div
@@ -61,7 +62,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, h } from 'vue';
+import { ref, computed, onMounted, onUnmounted, h } from 'vue';
 import { useRoute } from 'vue-router';
 import { NTag, NButton, NDataTable, NEmpty, NSpin, useMessage, type DataTableColumn } from 'naive-ui';
 import { get, post, del } from '@/utils/request';
@@ -81,6 +82,10 @@ const progressPercentage = computed(() => {
   if (!progress.value || !progress.value.totalCount || progress.value.totalCount === 0) return 0;
   return Math.round((progress.value.passedCount / progress.value.totalCount) * 100);
 });
+
+const isCompleted = computed(() => !!progress.value
+  && progress.value.totalCount > 0
+  && progress.value.passedCount >= progress.value.totalCount);
 
 function typeColor(type: string) {
   const map: Record<string, 'info' | 'success' | 'warning' | 'error'> = {
@@ -141,8 +146,9 @@ async function toggleFavorite() {
   }
 }
 
-onMounted(async () => {
+async function loadDetail() {
   const id = route.params.id as string;
+  loading.value = true;
   try {
     const res = await get<any>(`/problem-list/${id}`);
     problemList.value = res?.problemList;
@@ -154,6 +160,16 @@ onMounted(async () => {
   } finally {
     loading.value = false;
   }
+}
+
+onMounted(() => {
+  loadDetail();
+  // 从题目页做题返回时自动刷新进度
+  window.addEventListener('focus', loadDetail);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('focus', loadDetail);
 });
 </script>
 

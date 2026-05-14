@@ -100,6 +100,7 @@ public class ProblemController {
         problem.setMemoryLimit(req.getMemoryLimit());
         problem.setDifficulty(req.getDifficulty());
         problem.setIsPublic(req.getIsPublic());
+        problem.setTagIds(req.getTagIds());
         Problem created = problemService.createProblem(problem);
         return R.ok(created);
     }
@@ -121,6 +122,7 @@ public class ProblemController {
         update.setMemoryLimit(req.getMemoryLimit());
         update.setDifficulty(req.getDifficulty());
         update.setIsPublic(req.getIsPublic());
+        update.setTagIds(req.getTagIds());
         Problem updated = problemService.updateProblem(id, update);
         return R.ok(updated);
     }

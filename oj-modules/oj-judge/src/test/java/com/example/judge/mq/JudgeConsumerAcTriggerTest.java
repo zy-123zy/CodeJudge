@@ -47,7 +47,7 @@ class JudgeConsumerAcTriggerTest {
         verify(judgeWebSocketHandler).sendJudgeResult(eq("SUB_001"), anyMap());
         verify(rabbitTemplate).convertAndSend(eq(MqExchange.TOPIC_EXCHANGE),
                 eq(MqExchange.ROUTING_JUDGE_RESULT_NOTIFY),
-                argThat(msg -> "USER_001".equals(((Map<?, ?>) msg).get("userId"))));
+                (Object) argThat(msg -> "USER_001".equals(((Map<?, ?>) msg).get("userId"))));
     }
 
     @Test
@@ -62,6 +62,6 @@ class JudgeConsumerAcTriggerTest {
 
         verify(rabbitTemplate).convertAndSend(eq(MqExchange.TOPIC_EXCHANGE),
                 eq(MqExchange.ROUTING_JUDGE_RESULT_NOTIFY),
-                argThat(msg -> "USER_001".equals(((Map<?, ?>) msg).get("userId"))));
+                (Object) argThat(msg -> "USER_001".equals(((Map<?, ?>) msg).get("userId"))));
     }
 }

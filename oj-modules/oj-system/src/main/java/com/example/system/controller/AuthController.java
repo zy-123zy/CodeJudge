@@ -19,8 +19,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 认证 Controller：注册 / 登录 / 登出
  * <p>
- * JWT session 版本机制：登录时签发含 jwt_version 的 Token，
- * 登出时 Redis 中更新版本号，网关拦截时比对使旧 Token 立即失效。
+ * JWT session 版本机制：登录/注册时把 jwt_version 写入 Redis 实现单端登录，
+ * 登出/封禁时更新版本号，网关拦截时比对使旧 Token 立即失效。
  */
 @Tag(name = "认证", description = "用户注册、登录、登出")
 @RestController

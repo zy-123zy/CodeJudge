@@ -10,9 +10,9 @@
 ┌──────────────────────────┐      SSH 隧道（仅 22 端口）     ┌─────────────────────────────┐
 │  开发机 (Windows)         │  ◄──────────────────────────► │  Ubuntu VM                   │
 │  oj-judge (Java 进程)     │   docker-java → Netty          │  dockerd :127.0.0.1:2375     │
-│  DOCKER_HOST=tcp://       │   tcp://127.0.0.1:2375         │  ├─ openjdk:17-slim          │
-│     127.0.0.1:2375        │                                │  ├─ gcc:11                   │
-│  连 Nacos/MySQL/MQ/Redis  │                                │  └─ python:3.10-slim         │
+│  DOCKER_HOST=tcp://       │   tcp://127.0.0.1:2375         │  ├─ oj-judge-java            │
+│     127.0.0.1:2375        │                                │  ├─ oj-judge-cpp             │
+│  连 Nacos/MySQL/MQ/Redis  │                                │  └─ oj-judge-python          │
 └──────────────────────────┘                                │  每次判题创建临时容器执行     │
                                                             └─────────────────────────────┘
 ```
@@ -43,7 +43,7 @@ VM 侧只需安装 Docker、备好三个判题镜像、开放 22 端口即可。
 sudo bash scripts/setup-judge-docker.sh
 ```
 
-脚本会自动完成：检测 Docker → 让 dockerd 监听 `127.0.0.1:2375` → 构建三个加固版判题镜像（tag 成官方名）→ 自检 → 打印连接提示。**幂等，可重复执行。**
+脚本会自动完成：检测 Docker → 让 dockerd 监听 `127.0.0.1:2375` → 构建三个加固版判题镜像（tag 成 `oj-judge-*`）→ 自检 → 打印连接提示。**幂等，可重复执行。**
 
 ### 方式 B：手动分步
 
@@ -73,14 +73,14 @@ ss -lntp | grep 2375   # 应只看到 127.0.0.1:2375
 
 #### 3. 构建加固版判题镜像
 
-代码里镜像名是硬编码的，必须保证这三个名字在 VM 上存在：
+代码里镜像名是硬编码的，必须保证这三个 `oj-judge-*` 名字在 VM 上存在：
 
 ```bash
-# 用仓库 docker/judge-*/Dockerfile 构建，tag 成代码写死的官方名
-docker build -t eclipse-temurin:17-jdk-slim -f docker/judge-java/Dockerfile   docker/judge-java
-docker build -t gcc:11                    -f docker/judge-cpp/Dockerfile    docker/judge-cpp
-docker build -t python:3.10-slim          -f docker/judge-python/Dockerfile docker/judge-python
-docker images | grep -E 'temurin|gcc|python'
+# 用仓库 docker/judge-*/Dockerfile 构建，tag 成代码使用的 oj-judge-* 镜像名
+docker build -t oj-judge-java   -f docker/judge-java/Dockerfile   docker/judge-java
+docker build -t oj-judge-cpp    -f docker/judge-cpp/Dockerfile    docker/judge-cpp
+docker build -t oj-judge-python -f docker/judge-python/Dockerfile docker/judge-python
+docker images | grep -E 'oj-judge'
 ```
 
 > 也可直接 `docker pull` 官方镜像（更省事），但失去加固版带来的 `/judge` 目录预建与 nobody 写权限 —— **判题会因无法写 `output.txt` 而判 RE**，故推荐用加固版。
@@ -154,7 +154,7 @@ mvn -pl oj-modules/oj-judge test -Dtest=DockerSandboxTest
 
 | 类别 | 说明 | 本次处理 |
 |------|------|----------|
-| 镜像名一致性 | 代码硬编码官方名，加固版须 tag 成同名 | ✅ 脚本/文档已处理 |
+| 镜像名一致性 | 代码硬编码 `oj-judge-*`，加固版须 tag 成同名 | ✅ 脚本/文档已处理 |
 | nobody 写权限 | 判题容器以 nobody 运行，需可写 `/judge/output.txt` | ✅ 加固版镜像预建 `/judge` 并 chown |
 | CPU 双重限制 | `withCpuCount` + `withNanoCPUs` 同设在 cgroup v2 可能冲突 | ✅ 已删除 `withCpuCount`，仅保留 `withNanoCPUs` |
 | Python `resource` | 原加固版 `pip install resource` 是错的（内置模块） | ✅ 已删除 |

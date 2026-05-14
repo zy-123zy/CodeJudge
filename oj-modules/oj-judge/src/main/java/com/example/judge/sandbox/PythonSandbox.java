@@ -24,8 +24,8 @@ public class PythonSandbox extends DockerSandbox {
 
     @Override
     protected String[] getExecuteCommand(int memoryLimitKb) {
-        long memoryLimitBytes = (long) Math.max(16 * 1024, memoryLimitKb) * 1024;
-        return new String[]{"python3", "-c",
+        long memoryLimitBytes = (long) Math.max(64 * 1024, memoryLimitKb) * 1024;
+        return new String[]{"python3", "-B", "-c",
                 "import resource; "
                 + "resource.setrlimit(resource.RLIMIT_AS, (" + memoryLimitBytes + ", " + memoryLimitBytes + ")); "
                 + "exec(open('main.py').read())"};

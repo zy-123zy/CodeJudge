@@ -82,6 +82,10 @@ public class Problem {
     @TableField(exist = false)
     private List<Tag> tags;
 
+    /** 标签 ID 列表（非 DB 字段，创建/编辑时提交） */
+    @TableField(exist = false)
+    private List<String> tagIds;
+
     /** 用户最近提交摘要（非 DB 字段） */
     @TableField(exist = false)
     private List<SubmissionSummary> recentSubmissions;

@@ -82,6 +82,8 @@ class StatsServiceImplTest {
                 .submitCount(60)
                 .build();
         when(userMapper.selectById("USER_002")).thenReturn(user);
+        when(submissionMapper.countDistinctAcceptedProblemsByUserId("USER_002")).thenReturn(20);
+        when(submissionMapper.countByUserId("USER_002")).thenReturn(60L);
         when(submissionMapper.countAcceptedProblemsByDifficulty("USER_002")).thenReturn(List.of(
                 Map.of("difficulty", "easy", "cnt", 10),
                 Map.of("difficulty", "medium", "cnt", 4),
@@ -104,6 +106,33 @@ class StatsServiceImplTest {
         // 验证回填了 Redis 缓存
         verify(hashOperations).putAll(eq("user:stats:USER_002"), anyMap());
         verify(redisTemplate).expire(eq("user:stats:USER_002"), any());
+    }
+
+    @Test
+    void testGetUserStatsPrefersSubmissionTableOverUserCounters() {
+        when(hashOperations.entries("user:stats:USER_004")).thenReturn(new HashMap<>());
+
+        User user = User.builder()
+                .id("USER_004")
+                .passCount(2)
+                .submitCount(68)
+                .build();
+        when(userMapper.selectById("USER_004")).thenReturn(user);
+        when(submissionMapper.countDistinctAcceptedProblemsByUserId("USER_004")).thenReturn(5);
+        when(submissionMapper.countByUserId("USER_004")).thenReturn(69L);
+        when(submissionMapper.countAcceptedProblemsByDifficulty("USER_004")).thenReturn(List.of(
+                Map.of("difficulty", "easy", "cnt", 1),
+                Map.of("difficulty", "medium", "cnt", 1),
+                Map.of("difficulty", "hard", "cnt", 3)
+        ));
+        when(redisTemplate.expire(anyString(), any())).thenReturn(true);
+
+        UserStatsResp stats = statsService.getUserStats("USER_004");
+
+        assertEquals(5, stats.getPassCount());
+        assertEquals(69, stats.getSubmitCount());
+        assertEquals(5, stats.getDifficultyDistribution().values().stream()
+                .mapToInt(Integer::intValue).sum());
     }
 
     @Test

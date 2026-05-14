@@ -64,6 +64,12 @@ public interface ProblemMapper extends BaseMapper<Problem> {
     List<String> selectTagIdsByProblemId(@Param("problemId") String problemId);
 
     /**
+     * 显式软删除题目（is_deleted=1）
+     */
+    @Update("UPDATE problem SET is_deleted = 1 WHERE id = #{id} AND is_deleted = 0")
+    int softDeleteById(@Param("id") String id);
+
+    /**
      * 原子自增 submit_count +1
      */
     @Update("UPDATE problem SET submit_count = submit_count + 1 WHERE id = #{problemId}")

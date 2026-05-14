@@ -20,6 +20,7 @@ interface ProblemCreateReq {
   memoryLimit: number;
   difficulty: string;
   isPublic: number;
+  tagIds?: string[];
 }
 
 interface ProblemUpdateReq extends ProblemCreateReq {}

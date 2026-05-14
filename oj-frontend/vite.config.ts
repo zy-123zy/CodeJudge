@@ -11,6 +11,12 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    allowedHosts: [
+      'frp-bus.com',
+      'yd.frp-bus.com',
+      'dx.frp-bus.com',
+      'lt.frp-bus.com',
+    ],
     proxy: {
       '/api': {
         target: 'http://localhost:9200',

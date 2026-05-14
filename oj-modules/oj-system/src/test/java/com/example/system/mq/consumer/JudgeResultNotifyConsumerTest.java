@@ -2,9 +2,9 @@ package com.example.system.mq.consumer;
 
 import com.example.system.entity.Submission;
 import com.example.system.mapper.SubmissionMapper;
+import com.example.system.service.ProblemListService;
 import com.example.system.service.ProblemService;
 import com.rabbitmq.client.Channel;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -19,6 +19,7 @@ import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -35,6 +36,9 @@ class JudgeResultNotifyConsumerTest {
     private ProblemService problemService;
 
     @Mock
+    private ProblemListService problemListService;
+
+    @Mock
     private SubmissionMapper submissionMapper;
 
     @Mock
@@ -49,13 +53,10 @@ class JudgeResultNotifyConsumerTest {
     @InjectMocks
     private JudgeResultNotifyConsumer consumer;
 
-    @BeforeEach
-    void setUp() {
-        when(redisTemplate.opsForZSet()).thenReturn(zSetOperations);
-    }
-
     @Test
     void testFirstAcUpdatesStatsLeaderboardAndAck() throws Exception {
+        when(redisTemplate.opsForZSet()).thenReturn(zSetOperations);
+
         Map<String, Object> msg = new LinkedHashMap<>();
         msg.put("submissionId", "SUB_001");
         msg.put("problemId", "P001");
@@ -73,6 +74,7 @@ class JudgeResultNotifyConsumerTest {
         verify(zSetOperations).incrementScore(startsWith("leaderboard:week:"), eq("U001"), eq(1.0));
         verify(zSetOperations).incrementScore(startsWith("leaderboard:month:"), eq("U001"), eq(1.0));
         verify(zSetOperations).incrementScore(eq("leaderboard:problem-list:LIST_001"), eq("U001"), eq(1.0));
+        verify(problemListService).incrementCompleteIfAllSolved("U001", List.of("LIST_001"));
         verify(redisTemplate).delete("user:stats:U001");
         verify(channel).basicAck(1L, false);
     }
@@ -92,6 +94,7 @@ class JudgeResultNotifyConsumerTest {
 
         verify(problemService).incrementSubmitCount("P001", "U001");
         verify(zSetOperations, never()).incrementScore(anyString(), anyString(), anyDouble());
+        verify(problemListService).incrementCompleteIfAllSolved("U001", List.of("LIST_001"));
         verify(channel).basicAck(2L, false);
     }
 
@@ -107,6 +110,7 @@ class JudgeResultNotifyConsumerTest {
 
         verify(problemService).incrementSubmitCount("P001", "U001");
         verify(problemService, never()).incrementPassCount(anyString(), anyString(), anyString());
+        verify(problemListService, never()).incrementCompleteIfAllSolved(anyString(), anyList());
         verify(channel).basicAck(3L, false);
     }
 
@@ -129,6 +133,8 @@ class JudgeResultNotifyConsumerTest {
 
     @Test
     void testFallsBackToSubmissionRow() throws Exception {
+        when(redisTemplate.opsForZSet()).thenReturn(zSetOperations);
+
         Map<String, Object> msg = new LinkedHashMap<>();
         msg.put("submissionId", "SUB_005");
         msg.put("status", "accepted");

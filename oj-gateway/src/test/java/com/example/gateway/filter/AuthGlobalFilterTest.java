@@ -1,19 +1,34 @@
 package com.example.gateway.filter;
 
 import com.example.common.core.constant.Constants;
+import com.example.common.core.constant.RedisKey;
 import com.example.gateway.util.GatewayJwtUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.cloud.gateway.filter.GatewayFilterChain;
+import org.springframework.http.HttpStatus;
+import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
+import org.springframework.mock.web.server.MockServerWebExchange;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.web.server.ServerWebExchange;
+import reactor.core.publisher.Mono;
+
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 /**
- * 网关全局鉴权过滤器单元测试
+ * 网关全局鉴权过滤器测试
  * <p>
- * 测试 JWT 生成/验证/过期、过滤器加载、公开路径精确与前缀匹配。
+ * 覆盖：JWT 生成/验证/过期、公开路径按方法放行、伪造身份头剥离、
+ * 有效 Token 注入 X-User-Id / X-User-Role、非公开写接口强制鉴权。
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @TestPropertySource(properties = {
@@ -27,56 +42,216 @@ class AuthGlobalFilterTest {
     @Autowired
     private AuthGlobalFilter authGlobalFilter;
 
-    @Test
-    void testPublicPathLoginShouldBypass() {
-        String token = GatewayJwtUtil.generateToken("USER_001", "user");
-        assertNotNull(token, "应能生成有效 Token");
-        assertTrue(GatewayJwtUtil.validateToken(token), "Token 应该有效");
+    @BeforeEach
+    void disableRedisVersionCheck() throws Exception {
+        // 单元测试不连 Redis，将可选的 RedisTemplate 置空，走无 Redis 的放行分支
+        Field field = AuthGlobalFilter.class.getDeclaredField("redisTemplate");
+        field.setAccessible(true);
+        field.set(authGlobalFilter, null);
     }
 
     @Test
-    void testExactPathMatch() {
-        // 精确匹配路径应该被识别为公开路径（通过 startsWith 行为间接验证）
-        // /api/system/user/login 和 /api/system/problem/list 在精确集合中
-        assertTrue("/api/system/user/login".startsWith("/api/system/user/login"));
-        assertTrue("/api/system/problem/list".startsWith("/api/system/problem/list"));
-        assertTrue("/doc.html".startsWith("/doc.html"));
+    void testPublicGetDetailWithTokenInjectsIdentity() {
+        String token = GatewayJwtUtil.generateToken("USER_REAL", "user");
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/api/problem-list/PROBLIST_001")
+                        .header(Constants.HEADER_AUTHORIZATION, "Bearer " + token)
+                        .header(Constants.HEADER_USER_ID, "USER_FAKE")
+                        .header(Constants.HEADER_USER_ROLE, "admin")
+                        .build());
+
+        List<ServerWebExchange> downstream = new ArrayList<>();
+        authGlobalFilter.filter(exchange, capture(downstream)).block();
+
+        assertNull(exchange.getResponse().getStatusCode());
+        assertEquals(1, downstream.size());
+        assertEquals("USER_REAL", downstream.get(0).getRequest().getHeaders().getFirst(Constants.HEADER_USER_ID));
+        assertEquals("user", downstream.get(0).getRequest().getHeaders().getFirst(Constants.HEADER_USER_ROLE));
+        assertEquals("Bearer " + token,
+                downstream.get(0).getRequest().getHeaders().getFirst(Constants.HEADER_AUTHORIZATION));
     }
 
     @Test
-    void testPrefixPathMatch_pProblemDetail() {
-        // /api/system/problem/{id} 应匹配前缀
-        assertTrue("/api/system/problem/123".startsWith("/api/system/problem/"));
-        assertTrue("/api/system/problem/456".startsWith("/api/system/problem/"));
+    void testPublicGetDetailWithoutTokenStripsSpoofedHeaders() {
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/api/problem-list/PROBLIST_001")
+                        .header(Constants.HEADER_USER_ID, "USER_FAKE")
+                        .header(Constants.HEADER_USER_ROLE, "admin")
+                        .build());
+
+        List<ServerWebExchange> downstream = new ArrayList<>();
+        authGlobalFilter.filter(exchange, capture(downstream)).block();
+
+        assertNull(exchange.getResponse().getStatusCode());
+        assertEquals(1, downstream.size());
+        assertNull(downstream.get(0).getRequest().getHeaders().getFirst(Constants.HEADER_USER_ID));
+        assertNull(downstream.get(0).getRequest().getHeaders().getFirst(Constants.HEADER_USER_ROLE));
     }
 
     @Test
-    void testPrefixPathMatch_noAdminLeak() {
-        // 管理 API 路径不应匹配任何公开前缀
-        String adminPath = "/api/system/admin/user/list";
-        // 不在精确集合中
-        boolean exactMatch = "/api/system/user/login".equals(adminPath)
-                || "/api/system/user/register".equals(adminPath)
-                || "/api/system/problem/list".equals(adminPath)
-                || "/api/system/problem-list".equals(adminPath)
-                || "/doc.html".equals(adminPath);
-        assertFalse(exactMatch, "管理 API 路径不应匹配精确公开路径");
+    void testLoginWithoutTokenPassesThrough() {
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/user/login").build());
 
-        // 不在前缀集合中
-        boolean prefixMatch = adminPath.startsWith("/api/system/problem/")
-                || adminPath.startsWith("/api/system/search/")
-                || adminPath.startsWith("/api/system/leaderboard/")
-                || adminPath.startsWith("/swagger-ui")
-                || adminPath.startsWith("/v3/api-docs");
-        assertFalse(prefixMatch, "管理 API 路径不应匹配任何公开前缀");
+        List<ServerWebExchange> downstream = new ArrayList<>();
+        authGlobalFilter.filter(exchange, capture(downstream)).block();
+
+        assertNull(exchange.getResponse().getStatusCode());
+        assertEquals(1, downstream.size());
     }
 
     @Test
-    void testPrefixPathMatch_searchAndLeaderboard() {
-        assertTrue("/api/system/search/keyword".startsWith("/api/system/search/"));
-        assertTrue("/api/system/leaderboard/top100".startsWith("/api/system/leaderboard/"));
-        assertTrue("/swagger-ui/index.html".startsWith("/swagger-ui"));
-        assertTrue("/v3/api-docs/swagger-config".startsWith("/v3/api-docs"));
+    void testPostFavoriteWithoutTokenRejected() {
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/problem-list/PROBLIST_001/favorite").build());
+
+        List<ServerWebExchange> downstream = new ArrayList<>();
+        authGlobalFilter.filter(exchange, capture(downstream)).block();
+
+        assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+        assertTrue(downstream.isEmpty());
+    }
+
+    @Test
+    void testPostFavoriteWithTokenInjectsIdentityAndOverridesSpoofedHeaders() {
+        String token = GatewayJwtUtil.generateToken("USER_001", "admin");
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/problem-list/PROBLIST_001/favorite")
+                        .header(Constants.HEADER_AUTHORIZATION, "Bearer " + token)
+                        .header(Constants.HEADER_USER_ID, "USER_FAKE")
+                        .header(Constants.HEADER_USER_ROLE, "user")
+                        .build());
+
+        List<ServerWebExchange> downstream = new ArrayList<>();
+        authGlobalFilter.filter(exchange, capture(downstream)).block();
+
+        assertNull(exchange.getResponse().getStatusCode());
+        assertEquals(1, downstream.size());
+        assertEquals("USER_001", downstream.get(0).getRequest().getHeaders().getFirst(Constants.HEADER_USER_ID));
+        assertEquals("admin", downstream.get(0).getRequest().getHeaders().getFirst(Constants.HEADER_USER_ROLE));
+    }
+
+    @Test
+    void testCurrentSessionVersionAccepted() throws Exception {
+        String userId = "USER_001";
+        String token = GatewayJwtUtil.generateToken(userId, "user");
+
+        RedisTemplate<String, Object> redisTemplate = mock(RedisTemplate.class);
+        ValueOperations<String, Object> valueOperations = mock(ValueOperations.class);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.get(RedisKey.jwtSessionVersionKey(userId)))
+                .thenReturn(GatewayJwtUtil.getJwtVersion(token));
+        injectRedisTemplate(redisTemplate);
+
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/problem-list/PROBLIST_001/favorite")
+                        .header(Constants.HEADER_AUTHORIZATION, "Bearer " + token)
+                        .build());
+
+        List<ServerWebExchange> downstream = new ArrayList<>();
+        authGlobalFilter.filter(exchange, capture(downstream)).block();
+
+        assertNull(exchange.getResponse().getStatusCode());
+        assertEquals(1, downstream.size());
+    }
+
+    @Test
+    void testOldSessionVersionRejectedAfterReLogin() throws Exception {
+        String userId = "USER_001";
+        String oldToken = GatewayJwtUtil.generateToken(userId, "user");
+        String newToken = GatewayJwtUtil.generateToken(userId, "user");
+
+        RedisTemplate<String, Object> redisTemplate = mock(RedisTemplate.class);
+        ValueOperations<String, Object> valueOperations = mock(ValueOperations.class);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.get(RedisKey.jwtSessionVersionKey(userId)))
+                .thenReturn(GatewayJwtUtil.getJwtVersion(newToken));
+        injectRedisTemplate(redisTemplate);
+
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/problem-list/PROBLIST_001/favorite")
+                        .header(Constants.HEADER_AUTHORIZATION, "Bearer " + oldToken)
+                        .build());
+
+        List<ServerWebExchange> downstream = new ArrayList<>();
+        authGlobalFilter.filter(exchange, capture(downstream)).block();
+
+        assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+        assertTrue(downstream.isEmpty());
+    }
+
+    @Test
+    void testPublicGetWithStaleTokenRejected() throws Exception {
+        String userId = "USER_001";
+        String oldToken = GatewayJwtUtil.generateToken(userId, "user");
+        String newToken = GatewayJwtUtil.generateToken(userId, "user");
+
+        RedisTemplate<String, Object> redisTemplate = mock(RedisTemplate.class);
+        ValueOperations<String, Object> valueOperations = mock(ValueOperations.class);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.get(RedisKey.jwtSessionVersionKey(userId)))
+                .thenReturn(GatewayJwtUtil.getJwtVersion(newToken));
+        injectRedisTemplate(redisTemplate);
+
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/api/problem-list/hot")
+                        .header(Constants.HEADER_AUTHORIZATION, "Bearer " + oldToken)
+                        .build());
+
+        List<ServerWebExchange> downstream = new ArrayList<>();
+        authGlobalFilter.filter(exchange, capture(downstream)).block();
+
+        assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+        assertTrue(downstream.isEmpty());
+    }
+
+    @Test
+    void testLoginPostWithStaleTokenStillPasses() throws Exception {
+        String userId = "USER_001";
+        String oldToken = GatewayJwtUtil.generateToken(userId, "user");
+        String newToken = GatewayJwtUtil.generateToken(userId, "user");
+
+        RedisTemplate<String, Object> redisTemplate = mock(RedisTemplate.class);
+        ValueOperations<String, Object> valueOperations = mock(ValueOperations.class);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.get(RedisKey.jwtSessionVersionKey(userId)))
+                .thenReturn(GatewayJwtUtil.getJwtVersion(newToken));
+        injectRedisTemplate(redisTemplate);
+
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/user/login")
+                        .header(Constants.HEADER_AUTHORIZATION, "Bearer " + oldToken)
+                        .build());
+
+        List<ServerWebExchange> downstream = new ArrayList<>();
+        authGlobalFilter.filter(exchange, capture(downstream)).block();
+
+        assertNull(exchange.getResponse().getStatusCode());
+        assertEquals(1, downstream.size());
+    }
+
+    @Test
+    void testPostProblemListCreateRequiresAuth() {
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/problem-list").build());
+
+        List<ServerWebExchange> downstream = new ArrayList<>();
+        authGlobalFilter.filter(exchange, capture(downstream)).block();
+
+        assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+        assertTrue(downstream.isEmpty());
+    }
+
+    @Test
+    void testProblemPutRequiresAuth() {
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.put("/api/problem/PROB_001").build());
+
+        List<ServerWebExchange> downstream = new ArrayList<>();
+        authGlobalFilter.filter(exchange, capture(downstream)).block();
+
+        assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+        assertTrue(downstream.isEmpty());
     }
 
     @Test
@@ -116,5 +291,18 @@ class AuthGlobalFilterTest {
     void testAuthGlobalFilterComponentLoaded() {
         assertNotNull(authGlobalFilter, "AuthGlobalFilter 应该被 Spring 容器加载");
         assertEquals(-100, authGlobalFilter.getOrder(), "过滤器优先级应为 -100");
+    }
+
+    private GatewayFilterChain capture(List<ServerWebExchange> downstream) {
+        return exchange -> {
+            downstream.add(exchange);
+            return Mono.empty();
+        };
+    }
+
+    private void injectRedisTemplate(RedisTemplate<String, Object> redisTemplate) throws Exception {
+        Field field = AuthGlobalFilter.class.getDeclaredField("redisTemplate");
+        field.setAccessible(true);
+        field.set(authGlobalFilter, redisTemplate);
     }
 }

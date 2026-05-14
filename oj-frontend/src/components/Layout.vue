@@ -1,17 +1,19 @@
 <template>
   <div class="app-layout">
+    <a href="#main-content" class="skip-link">跳到主要内容</a>
     <header class="app-header">
       <div class="header-left">
-        <router-link to="/" class="logo">
+        <router-link :to="userStore.isAdmin ? '/admin/problems' : '/'" class="logo">
           <span class="logo-text">H-OJ</span>
         </router-link>
-        <div class="header-search">
+        <div v-if="!userStore.isAdmin" class="header-search">
           <n-input
-            v-model:value="searchKeyword"
+            v-model:value="searchStore.keyword"
             placeholder="搜索题目..."
             clearable
             size="small"
             @keydown.enter="handleSearch"
+            @clear="handleSearchClear"
           >
             <template #prefix>
               <n-icon><SearchOutline /></n-icon>
@@ -20,10 +22,10 @@
         </div>
       </div>
       <div class="header-right">
-        <n-button text v-if="!userStore.isLoggedIn" @click="$router.push('/login')">
+        <n-button text v-if="!userStore.isLoggedIn && !userStore.isAdmin" @click="$router.push('/login')">
           登录
         </n-button>
-        <n-button text v-if="!userStore.isLoggedIn" @click="$router.push('/register')">
+        <n-button text v-if="!userStore.isLoggedIn && !userStore.isAdmin" @click="$router.push('/register')">
           注册
         </n-button>
 
@@ -59,7 +61,7 @@
           @update:value="handleMenuSelect"
         />
       </aside>
-      <main :class="['app-content', { 'no-sidebar': !showSidebar }]">
+      <main :class="['app-content', { 'no-sidebar': !showSidebar }]" id="main-content">
         <slot />
       </main>
     </div>
@@ -67,7 +69,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, h } from 'vue';
+import { ref, computed, h, onMounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import {
   NInput,
@@ -81,12 +83,14 @@ import {
 } from 'naive-ui';
 import { SearchOutline } from '@vicons/ionicons5';
 import { useUserStore } from '@/store/user';
+import { useSearchStore } from '@/store/search';
+import { logout as logoutApi } from '@/api/user';
 
 const router = useRouter();
 const route = useRoute();
 const userStore = useUserStore();
 
-const searchKeyword = ref('');
+const searchStore = useSearchStore();
 
 const showSidebar = computed(() => {
   const noSidebarRoutes = ['/login', '/register'];
@@ -95,15 +99,24 @@ const showSidebar = computed(() => {
 
 const activeMenu = computed(() => {
   const path = route.path;
+  if (path.startsWith('/admin')) return path;
   if (path.startsWith('/problems') || path.startsWith('/problem/')) return '/problems';
   if (path.startsWith('/problem-lists') || path.startsWith('/problem-list/')) return '/problem-lists';
   if (path.startsWith('/leaderboard')) return '/leaderboard';
   if (path.startsWith('/profile')) return '/profile';
-  if (path.startsWith('/admin')) return '/admin/problems';
   return '/';
 });
 
 const menuOptions = computed<MenuOption[]>(() => {
+  if (userStore.isAdmin) {
+    return [
+      { label: '题目管理', key: '/admin/problems' },
+      { label: '题单管理', key: '/admin/problem-lists' },
+      { label: '标签管理', key: '/admin/tags' },
+      { label: '用户管理', key: '/admin/users' },
+    ];
+  }
+
   const items: MenuOption[] = [
     { label: '首页', key: '/' },
     { label: '题目', key: '/problems' },
@@ -120,10 +133,14 @@ function renderIcon(icon: any) {
   return () => h(NIcon, null, { default: () => h(icon) });
 }
 
-const userMenuOptions = computed<DropdownOption[]>(() => [
-  { label: '个人中心', key: 'profile' },
-  { label: '退出登录', key: 'logout' },
-]);
+const userMenuOptions = computed<DropdownOption[]>(() => {
+  const items: DropdownOption[] = [];
+  if (!userStore.isAdmin) {
+    items.push({ label: '个人中心', key: 'profile' });
+  }
+  items.push({ label: '退出登录', key: 'logout' });
+  return items;
+});
 
 function handleMenuSelect(key: string) {
   router.push(key);
@@ -133,17 +150,35 @@ function handleUserMenu(key: string) {
   if (key === 'profile') {
     router.push('/profile');
   } else if (key === 'logout') {
+    // 先通知服务端作废 JWT session，再清理本地状态；网络失败也允许本地退出
+    logoutApi().catch(() => {});
     userStore.logout();
     router.push('/');
   }
 }
 
 function handleSearch() {
-  const keyword = searchKeyword.value.trim();
+  const keyword = searchStore.keyword.trim();
   if (keyword) {
     router.push({ path: '/problems', query: { keyword } });
   }
 }
+
+function handleSearchClear() {
+  searchStore.keyword = '';
+  if (route.path === '/problems' || route.path === '/search') {
+    router.push('/problems');
+  }
+}
+
+onMounted(async () => {
+  if (!userStore.isLoggedIn || userStore.userInfo.userId) return;
+  try {
+    await userStore.fetchUserInfo();
+  } catch {
+    // Keep current local user info if the refresh request fails
+  }
+});
 </script>
 
 <style scoped>
@@ -155,17 +190,19 @@ function handleSearch() {
 }
 
 .app-header {
-  height: 56px;
+  height: 60px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 24px;
-  background: var(--color-bg-primary);
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--color-border);
   position: sticky;
   top: 0;
   z-index: 100;
+  box-shadow: var(--shadow-sm);
 }
 
 .header-left {
@@ -220,19 +257,22 @@ function handleSearch() {
 }
 
 .app-sidebar {
-  width: 200px;
+  width: 220px;
   flex-shrink: 0;
   height: 100%;
   overflow-y: auto;
   border-right: 1px solid var(--color-border);
   background: var(--color-bg-primary);
-  padding-top: 16px;
+  padding: 14px 10px 20px;
 }
 
 .app-content {
   flex: 1;
   min-width: 0;
-  padding: 24px;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 28px 32px 48px;
   overflow-y: auto;
 }
 

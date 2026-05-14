@@ -208,21 +208,25 @@ onBeforeUnmount(() => {
 .pd-body {
   display: flex;
   gap: 24px;
-  height: calc(100vh - 80px);
+  align-items: flex-start;
 }
 
 .pd-left {
   flex: 1;
-  overflow-y: auto;
+  min-width: 0;
   padding-right: 16px;
 }
 
 .pd-right {
   width: 480px;
   flex-shrink: 0;
+  position: sticky;
+  top: 0;
   display: flex;
   flex-direction: column;
   gap: 16px;
+  max-height: calc(100dvh - 130px);
+  overflow-y: auto;
 }
 
 .pd-header {
@@ -230,8 +234,8 @@ onBeforeUnmount(() => {
 }
 
 .pd-title {
-  font-size: var(--font-size-xl);
-  font-weight: 600;
+  font-size: var(--font-size-xxl);
+  font-weight: 700;
   margin-bottom: 10px;
 }
 
@@ -264,6 +268,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   overflow: hidden;
+  box-shadow: var(--shadow-sm);
 }
 
 .editor-toolbar {
@@ -287,15 +292,17 @@ onBeforeUnmount(() => {
 }
 
 .pd-content :deep(pre) {
-  background: #f5f5f5;
-  padding: 12px;
+  background: var(--color-bg-hover);
+  border: 1px solid var(--color-border);
+  padding: 14px;
   border-radius: var(--radius-sm);
   overflow-x: auto;
   font-size: var(--font-size-sm);
+  font-family: var(--font-family-mono);
 }
 
 .pd-content :deep(code) {
-  font-family: 'Menlo', 'Consolas', monospace;
+  font-family: var(--font-family-mono);
   font-size: var(--font-size-xs);
 }
 
@@ -320,15 +327,17 @@ onBeforeUnmount(() => {
 }
 
 .markdown-body pre {
-  background: #f5f5f5;
-  padding: 12px;
+  background: var(--color-bg-hover);
+  border: 1px solid var(--color-border);
+  padding: 14px;
   border-radius: var(--radius-sm);
   overflow-x: auto;
   font-size: var(--font-size-sm);
+  font-family: var(--font-family-mono);
 }
 
 .markdown-body code {
-  font-family: 'Menlo', 'Consolas', monospace;
+  font-family: var(--font-family-mono);
   font-size: var(--font-size-xs);
 }
 </style>

@@ -136,6 +136,8 @@ public class UserServiceImpl implements UserService {
                 .username(user.getUsername())
                 .nickname(user.getNickname())
                 .avatarUrl(user.getAvatarUrl())
+                .school(user.getSchool())
+                .bio(user.getBio())
                 .role(user.getRole())
                 .passCount(user.getPassCount())
                 .build();

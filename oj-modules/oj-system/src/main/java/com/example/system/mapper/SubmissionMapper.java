@@ -56,6 +56,19 @@ public interface SubmissionMapper extends BaseMapper<Submission> {
     List<Map<String, Object>> countAcceptedProblemsByDifficulty(@Param("userId") String userId);
 
     /**
+     * 统计用户通过（去重题目）的题目数量
+     */
+    @Select("SELECT COUNT(DISTINCT problem_id) FROM submission "
+            + "WHERE user_id = #{userId} AND LOWER(status) = 'accepted'")
+    int countDistinctAcceptedProblemsByUserId(@Param("userId") String userId);
+
+    /**
+     * 统计用户提交总数
+     */
+    @Select("SELECT COUNT(*) FROM submission WHERE user_id = #{userId}")
+    long countByUserId(@Param("userId") String userId);
+
+    /**
      * 更新提交的判题结果
      */
     @Update("UPDATE submission SET status = #{status}, time_used = #{timeUsed}, memory_used = #{memoryUsed}, "

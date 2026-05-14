@@ -12,6 +12,7 @@ import com.example.system.mapper.ProblemListItemMapper;
 import com.example.system.mapper.ProblemListMapper;
 import com.example.system.mapper.ProblemMapper;
 import com.example.system.mapper.SubmissionMapper;
+import com.example.system.mq.EsSyncProducer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -55,6 +56,9 @@ class ProblemListServiceImplTest {
     @Mock
     private ValueOperations<String, Object> valueOperations;
 
+    @Mock
+    private EsSyncProducer esSyncProducer;
+
     @InjectMocks
     private ProblemListServiceImpl problemListService;
 
@@ -79,7 +83,6 @@ class ProblemListServiceImplTest {
     @Test
     void testCreateProblemListSuccess() {
         when(problemListMapper.insert(any(ProblemList.class))).thenReturn(1);
-        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         when(redisTemplate.delete(anyString())).thenReturn(true);
 
         ProblemList result = problemListService.createProblemList(sampleProblemList);
@@ -97,7 +100,6 @@ class ProblemListServiceImplTest {
     void testUpdateProblemListSuccess() {
         when(problemListMapper.selectById("PL001")).thenReturn(sampleProblemList);
         when(problemListMapper.updateById(any(ProblemList.class))).thenReturn(1);
-        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         when(redisTemplate.delete(anyString())).thenReturn(true);
 
         ProblemList update = ProblemList.builder().name("算法入门 V2").build();
@@ -123,16 +125,13 @@ class ProblemListServiceImplTest {
     @Test
     void testDeleteProblemListSuccess() {
         when(problemListMapper.selectById("PL001")).thenReturn(sampleProblemList);
-        when(problemListMapper.updateById(any(ProblemList.class))).thenReturn(1);
-        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(problemListMapper.deleteById("PL001")).thenReturn(1);
         when(redisTemplate.delete(anyString())).thenReturn(true);
 
         problemListService.deleteProblemList("PL001");
 
         verify(problemListItemMapper).deleteByListId("PL001");
-        ArgumentCaptor<ProblemList> captor = ArgumentCaptor.forClass(ProblemList.class);
-        verify(problemListMapper).updateById(captor.capture());
-        assertEquals(1, captor.getValue().getIsDeleted());
+        verify(problemListMapper).deleteById("PL001");
     }
 
     @Test
@@ -189,6 +188,23 @@ class ProblemListServiceImplTest {
         verify(problemListMapper, never()).selectHotByType(anyString(), anyInt());
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void testGetHotProblemListsWithoutTypeQueriesAll() {
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.get(anyString())).thenReturn(null);
+        when(problemListMapper.selectHotByType(isNull(), eq(10)))
+                .thenReturn(Collections.singletonList(sampleProblemList));
+        doNothing().when(valueOperations).set(anyString(), any(), anyLong(), any());
+
+        List<ProblemList> result = problemListService.getHotProblemLists(null);
+
+        assertNotNull(result);
+        assertEquals(1, result.size());
+        verify(problemListMapper).selectHotByType(isNull(), eq(10));
+        verify(valueOperations).set(eq("problem:list:hot:all"), any(), anyLong(), any());
+    }
+
     // ---- Update Problem List Items ----
 
     @Test
@@ -226,8 +242,8 @@ class ProblemListServiceImplTest {
         when(problemListItemMapper.selectByListIdOrderBySort("PL001"))
                 .thenReturn(Arrays.asList(item1, item2));
 
-        when(submissionMapper.countAcceptedByUserIdAndProblemId("U001", "P001")).thenReturn(1);
-        when(submissionMapper.countAcceptedByUserIdAndProblemId("U001", "P002")).thenReturn(0);
+        when(submissionMapper.selectAcceptedProblemIds("U001", Arrays.asList("P001", "P002")))
+                .thenReturn(Collections.singletonList("P001"));
 
         Problem p1 = Problem.builder().id("P001").title("Two Sum").difficulty("easy").isDeleted(0).build();
         Problem p2 = Problem.builder().id("P002").title("Add Two Numbers").difficulty("medium").isDeleted(0).build();
@@ -248,8 +264,8 @@ class ProblemListServiceImplTest {
         when(problemListItemMapper.selectByListIdOrderBySort("PL001"))
                 .thenReturn(Arrays.asList(item1, item2));
 
-        when(submissionMapper.countAcceptedByUserIdAndProblemId("U001", "P001")).thenReturn(1);
-        when(submissionMapper.countAcceptedByUserIdAndProblemId("U001", "P002")).thenReturn(0);
+        when(submissionMapper.selectAcceptedProblemIds("U001", Arrays.asList("P001", "P002")))
+                .thenReturn(Collections.singletonList("P001"));
 
         Map<String, Object> progress = problemListService.getProgress("PL001", "U001");
 
@@ -317,5 +333,57 @@ class ProblemListServiceImplTest {
 
         assertNotNull(result);
         verify(problemListFavoriteMapper).selectFavoritesByUserId(any(Page.class), eq("U001"));
+    }
+
+    // ---- Complete Count ----
+
+    @Test
+    void testIncrementCompleteIfAllSolved() {
+        ProblemListItem item1 = ProblemListItem.builder().problemId("P001").sortOrder(0).build();
+        ProblemListItem item2 = ProblemListItem.builder().problemId("P002").sortOrder(1).build();
+        when(problemListItemMapper.selectByListIdOrderBySort("PL001"))
+                .thenReturn(Arrays.asList(item1, item2));
+        when(submissionMapper.selectAcceptedProblemIds("U001", Arrays.asList("P001", "P002")))
+                .thenReturn(Arrays.asList("P001", "P002"));
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.setIfAbsent(anyString(), any())).thenReturn(true);
+        when(problemListMapper.incrementCompleteCount("PL001")).thenReturn(1);
+        when(problemListMapper.selectById("PL001")).thenReturn(sampleProblemList);
+        when(redisTemplate.delete(anyString())).thenReturn(true);
+
+        problemListService.incrementCompleteIfAllSolved("U001", Collections.singletonList("PL001"));
+
+        verify(problemListMapper).incrementCompleteCount("PL001");
+        verify(valueOperations).setIfAbsent(eq("problem-list:completed:U001:PL001"), any());
+        verify(esSyncProducer).sendProblemListUpdate("PL001");
+    }
+
+    @Test
+    void testIncrementCompleteSkipsWhenNotAllSolved() {
+        ProblemListItem item1 = ProblemListItem.builder().problemId("P001").sortOrder(0).build();
+        ProblemListItem item2 = ProblemListItem.builder().problemId("P002").sortOrder(1).build();
+        when(problemListItemMapper.selectByListIdOrderBySort("PL001"))
+                .thenReturn(Arrays.asList(item1, item2));
+        when(submissionMapper.selectAcceptedProblemIds("U001", Arrays.asList("P001", "P002")))
+                .thenReturn(Collections.singletonList("P001"));
+
+        problemListService.incrementCompleteIfAllSolved("U001", Collections.singletonList("PL001"));
+
+        verify(problemListMapper, never()).incrementCompleteCount(anyString());
+    }
+
+    @Test
+    void testIncrementCompleteSkipsWhenAlreadyMarked() {
+        ProblemListItem item1 = ProblemListItem.builder().problemId("P001").sortOrder(0).build();
+        when(problemListItemMapper.selectByListIdOrderBySort("PL001"))
+                .thenReturn(Collections.singletonList(item1));
+        when(submissionMapper.selectAcceptedProblemIds("U001", Collections.singletonList("P001")))
+                .thenReturn(Collections.singletonList("P001"));
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.setIfAbsent(anyString(), any())).thenReturn(false);
+
+        problemListService.incrementCompleteIfAllSolved("U001", Collections.singletonList("PL001"));
+
+        verify(problemListMapper, never()).incrementCompleteCount(anyString());
     }
 }

@@ -30,6 +30,9 @@ public final class JwtUtil {
     /** Token 默认有效期 24 小时（毫秒） */
     private static final long DEFAULT_EXPIRATION = 24 * 60 * 60 * 1000L;
 
+    /** JWT session 版本声明名，用于登出/单端登录时失效旧 Token */
+    private static final String CLAIM_JWT_VERSION = "jwt_version";
+
     /** HMAC 签名密钥（volatile 保证 @Value setter 线程安全发布；未注入前为 null） */
     private static volatile SecretKey secretKey = null;
 
@@ -84,7 +87,7 @@ public final class JwtUtil {
         claims.put(Constants.HEADER_USER_ID.toLowerCase().replace("-", "_"), userId);
         claims.put(Constants.HEADER_USER_ROLE.toLowerCase().replace("-", "_"), role);
         // JWT session 版本：用于登出时失效旧 Token（网关校验时对比 Redis 版本）
-        claims.put("jwt_version", UUID.randomUUID().toString());
+        claims.put(CLAIM_JWT_VERSION, UUID.randomUUID().toString());
 
         Date now = new Date();
         Date expireAt = new Date(now.getTime() + expiration);
@@ -127,6 +130,14 @@ public final class JwtUtil {
     public static String getUserRole(String token) {
         Claims claims = parseToken(token);
         return (String) claims.get(Constants.HEADER_USER_ROLE.toLowerCase().replace("-", "_"));
+    }
+
+    /**
+     * 从 Token 中获取 JWT session 版本
+     */
+    public static String getJwtVersion(String token) {
+        Claims claims = parseToken(token);
+        return (String) claims.get(CLAIM_JWT_VERSION);
     }
 
     /**

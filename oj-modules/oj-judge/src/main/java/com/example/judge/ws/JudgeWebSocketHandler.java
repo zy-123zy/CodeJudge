@@ -15,6 +15,8 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import java.net.URI;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -131,8 +133,32 @@ public class JudgeWebSocketHandler extends TextWebSocketHandler {
         subsSessions.add(session);
         sessionSubmissionMap.put(session.getId(), submissionId);
 
+        // 晚到连接补偿：判题已经结束时，立即补推最终结果，避免前端一直停在“判题中”。
+        if (isFinalStatus(submission.getStatus())) {
+            sendJudgeResult(submissionId, buildResultFromSubmission(submission));
+        }
+
         log.info("WebSocket 鉴权成功并加入推送池, submissionId={}, sessionId={}, connections={}",
                 submissionId, session.getId(), subsSessions.size());
+    }
+
+    private boolean isFinalStatus(String status) {
+        return status != null && List.of("accepted", "wa", "tle", "mle", "re", "ce", "error", "system_error")
+                .contains(status);
+    }
+
+    static Map<String, Object> buildResultFromSubmission(Submission submission) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("submissionId", submission.getId());
+        result.put("userId", submission.getUserId());
+        result.put("problemId", submission.getProblemId());
+        result.put("status", submission.getStatus());
+        result.put("timeUsed", submission.getTimeUsed());
+        result.put("memoryUsed", submission.getMemoryUsed());
+        result.put("passedCases", submission.getPassedCases());
+        result.put("totalCases", submission.getTotalCases());
+        result.put("errorInfo", submission.getErrorInfo());
+        return result;
     }
 
     @Override

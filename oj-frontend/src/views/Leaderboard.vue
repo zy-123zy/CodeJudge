@@ -161,7 +161,9 @@ onMounted(() => {
   gap: 20px;
   padding: 12px 16px;
   background: var(--color-primary-light);
+  border: 1px solid var(--color-primary-light);
   border-radius: var(--radius-md);
+  font-variant-numeric: tabular-nums;
 }
 
 .self-rank-pos {

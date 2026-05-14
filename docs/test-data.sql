@@ -6,7 +6,7 @@
 -- ============================================================
 
 -- 密码均为 BCrypt 加密的 "123456"
--- $2a$10$gHRJxO0n8lP7MOq0lCQXw.L1OJD3YwTmkHZeWlfO5RfpH8vJ7sJR2
+-- $2a$10$UGYD5NNaxMM1CqUFenRqR.rXOm5PO1tdTiWN06uyl4r3JKZXOXpQu
 
 -- ============================================================
 -- 清理已有测试数据（按依赖顺序逆序删除）
@@ -26,11 +26,11 @@ DELETE FROM `user` WHERE `id` >= '1000000000000000001' AND `id` <= '100000000000
 -- 1. 用户表 (user)
 -- ============================================================
 INSERT IGNORE INTO `user` (`id`, `username`, `password`, `nickname`, `avatar_url`, `school`, `bio`, `role`, `status`, `pass_count`, `submit_count`, `create_time`, `update_time`) VALUES
-('1000000000000000001', 'admin', '$2a$10$gHRJxO0n8lP7MOq0lCQXw.L1OJD3YwTmkHZeWlfO5RfpH8vJ7sJR2', '管理员小王', NULL, '浙江大学', 'OJ 平台管理员，负责审核题目', 'admin', 1, 8, 10, '2026-01-15 09:00:00', '2026-07-28 18:30:00'),
-('1000000000000000002', 'alice', '$2a$10$gHRJxO0n8lP7MOq0lCQXw.L1OJD3YwTmkHZeWlfO5RfpH8vJ7sJR2', 'AliceCoder', NULL, '清华大学', '热爱算法，冲鸭！', 'user', 1, 10, 18, '2026-02-20 10:00:00', '2026-07-29 08:15:00'),
-('1000000000000000003', 'bob', '$2a$10$gHRJxO0n8lP7MOq0lCQXw.L1OJD3YwTmkHZeWlfO5RfpH8vJ7sJR2', 'Bob学代码', NULL, '北京大学', '转码选手，每天刷3题', 'user', 1, 7, 15, '2026-03-10 14:00:00', '2026-07-29 09:00:00'),
-('1000000000000000004', 'charlie', '$2a$10$gHRJxO0n8lP7MOq0lCQXw.L1OJD3YwTmkHZeWlfO5RfpH8vJ7sJR2', 'Charlie喵', NULL, '上海交通大学', '喵喵喵，写代码使我快乐', 'user', 1, 5, 8, '2026-04-05 16:00:00', '2026-07-28 20:00:00'),
-('1000000000000000005', 'dave', '$2a$10$gHRJxO0n8lP7MOq0lCQXw.L1OJD3YwTmkHZeWlfO5RfpH8vJ7sJR2', 'Dave不熬夜', NULL, '华中科技大学', '大二萌新，请多指教', 'user', 1, 3, 6, '2026-05-18 11:00:00', '2026-07-27 22:00:00');
+('1000000000000000001', 'admin', '$2a$10$UGYD5NNaxMM1CqUFenRqR.rXOm5PO1tdTiWN06uyl4r3JKZXOXpQu', '管理员小王', NULL, '浙江大学', 'OJ 平台管理员，负责审核题目', 'admin', 1, 8, 10, '2026-01-15 09:00:00', '2026-07-28 18:30:00'),
+('1000000000000000002', 'alice', '$2a$10$UGYD5NNaxMM1CqUFenRqR.rXOm5PO1tdTiWN06uyl4r3JKZXOXpQu', 'AliceCoder', NULL, '清华大学', '热爱算法，冲鸭！', 'user', 1, 10, 18, '2026-02-20 10:00:00', '2026-07-29 08:15:00'),
+('1000000000000000003', 'bob', '$2a$10$UGYD5NNaxMM1CqUFenRqR.rXOm5PO1tdTiWN06uyl4r3JKZXOXpQu', 'Bob学代码', NULL, '北京大学', '转码选手，每天刷3题', 'user', 1, 7, 15, '2026-03-10 14:00:00', '2026-07-29 09:00:00'),
+('1000000000000000004', 'charlie', '$2a$10$UGYD5NNaxMM1CqUFenRqR.rXOm5PO1tdTiWN06uyl4r3JKZXOXpQu', 'Charlie喵', NULL, '上海交通大学', '喵喵喵，写代码使我快乐', 'user', 1, 5, 8, '2026-04-05 16:00:00', '2026-07-28 20:00:00'),
+('1000000000000000005', 'dave', '$2a$10$UGYD5NNaxMM1CqUFenRqR.rXOm5PO1tdTiWN06uyl4r3JKZXOXpQu', 'Dave不熬夜', NULL, '华中科技大学', '大二萌新，请多指教', 'user', 1, 3, 6, '2026-05-18 11:00:00', '2026-07-27 22:00:00');
 
 -- ============================================================
 -- 2. 题目表 (problem)

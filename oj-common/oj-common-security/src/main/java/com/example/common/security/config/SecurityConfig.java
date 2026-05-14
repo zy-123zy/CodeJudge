@@ -6,6 +6,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -26,23 +27,28 @@ import org.springframework.security.web.context.SecurityContextHolderFilter;
 @EnableWebSecurity
 public class SecurityConfig {
 
-    /** 无需认证的公开路径 */
-    private static final String[] PUBLIC_PATHS = {
-            // 认证
+    /** 无需认证的公开路径（登录/注册，POST） */
+    private static final String[] AUTH_PUBLIC_PATHS = {
             "/api/user/login",
             "/api/user/register",
+    };
+
+    /** 无需认证的公开浏览路径（仅 GET） */
+    private static final String[] GET_PUBLIC_PATHS = {
             // 题目浏览
             "/api/problem/list",
-            "/api/problem/**",
+            "/api/problem/*",
             // WebSocket 握手放行（浏览器 ws 无法携带 Authorization 头，
             // 鉴权在握手后由业务 Handler 通过首条消息完成）
             "/ws/**",
             // 题单浏览
             "/api/problem-list",
-            "/api/problem-list/**",
+            "/api/problem-list/*",
             // 排行榜
             "/api/leaderboard",
-            "/api/leaderboard/**",
+            "/api/leaderboard/week",
+            "/api/leaderboard/month",
+            "/api/leaderboard/problem-list/*",
             // 搜索
             "/api/search/**",
             // 标签树
@@ -66,7 +72,8 @@ public class SecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 // 公开路径
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(PUBLIC_PATHS).permitAll()
+                        .requestMatchers(AUTH_PUBLIC_PATHS).permitAll()
+                        .requestMatchers(HttpMethod.GET, GET_PUBLIC_PATHS).permitAll()
                         // 内部接口需内部 Token 鉴权（微服务间 Feign 调用，密钥配在 nacos）
                         .requestMatchers("/api/internal/**").hasRole("INTERNAL")
                         .anyRequest().authenticated()
