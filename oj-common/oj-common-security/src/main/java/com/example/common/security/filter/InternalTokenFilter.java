@@ -35,7 +35,6 @@ public class InternalTokenFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
         String token = request.getHeader(Constants.HEADER_INTERNAL_TOKEN);
-        log.warn("[InternalTokenFilter] Received token: '{}', Expected token: '{}'", token, internalToken);
         if (internalToken != null && !internalToken.isEmpty()
                 && token != null && token.equals(internalToken)) {
             UsernamePasswordAuthenticationToken authentication =

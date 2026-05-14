@@ -1,6 +1,6 @@
 package com.example.common.redis.config;
 
-import com.alibaba.fastjson2.support.spring6.data.redis.FastJson2RedisSerializer;
+import com.example.common.redis.config.RedisConfig.FastJson2RedisSerializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;

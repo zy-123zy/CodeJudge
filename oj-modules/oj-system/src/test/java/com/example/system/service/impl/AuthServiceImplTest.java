@@ -7,6 +7,7 @@ import com.example.system.dto.LoginResp;
 import com.example.system.dto.RegisterReq;
 import com.example.system.entity.User;
 import com.example.system.mapper.UserMapper;
+import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -16,6 +17,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
+
+import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -36,7 +39,9 @@ class AuthServiceImplTest {
     @BeforeEach
     void setUp() {
         // Set JWT secret for testing
-        ReflectionTestUtils.invokeStaticMethod(JwtUtil.class, "setJwtSecret", "test-jwt-secret-key-for-unit-testing-must-be-64bytes-long!!");
+        ReflectionTestUtils.setField(JwtUtil.class, "secretKey",
+                Keys.hmacShaKeyFor("test-jwt-secret-key-for-unit-testing-must-be-64bytes-long!!"
+                        .getBytes(StandardCharsets.UTF_8)));
     }
 
     @Test

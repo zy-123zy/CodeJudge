@@ -28,6 +28,6 @@ public class TimeMetaObjectHandler implements MetaObjectHandler {
     public void updateFill(MetaObject metaObject) {
         LocalDateTime now = LocalDateTime.now();
         log.debug("updateFill: updateTime={}", now);
-        this.strictUpdateFill(metaObject, "updateTime", LocalDateTime.class, now);
+        this.setFieldValByName("updateTime", now, metaObject);
     }
 }

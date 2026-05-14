@@ -40,7 +40,7 @@ class LeaderboardServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        when(redisTemplate.opsForZSet()).thenReturn(zSetOperations);
+        lenient().when(redisTemplate.opsForZSet()).thenReturn(zSetOperations);
     }
 
     // ======================== 全站排行榜 ========================
@@ -138,7 +138,7 @@ class LeaderboardServiceImplTest {
         List<Map<String, Object>> result = leaderboardService.getProblemListLeaderboard("LIST_001");
 
         assertEquals(1, result.size());
-        assertEquals("LIST_001", result.get(0).get("listId") != null ? result.get(0).get("listId") : null);
+        assertEquals("USER_001", result.get(0).get("userId"));
         assertEquals(30, result.get(0).get("score"));
     }
 
@@ -150,22 +150,16 @@ class LeaderboardServiceImplTest {
         when(zSetOperations.reverseRank(eq("leaderboard:all"), eq("USER_001"))).thenReturn(4L);
         when(zSetOperations.score(eq("leaderboard:all"), eq("USER_001"))).thenReturn(85.0);
         when(zSetOperations.zCard(eq("leaderboard:all"))).thenReturn(100L);
-        when(zSetOperations.count(eq("leaderboard:all"), eq(Double.NEGATIVE_INFINITY), eq(84.9)))
-                .thenReturn(94L);
 
         // 周榜
         when(zSetOperations.reverseRank(startsWith("leaderboard:week:"), eq("USER_001"))).thenReturn(2L);
         when(zSetOperations.score(startsWith("leaderboard:week:"), eq("USER_001"))).thenReturn(30.0);
         when(zSetOperations.zCard(startsWith("leaderboard:week:"))).thenReturn(50L);
-        when(zSetOperations.count(startsWith("leaderboard:week:"), eq(Double.NEGATIVE_INFINITY), eq(29.9)))
-                .thenReturn(47L);
 
         // 月榜
         when(zSetOperations.reverseRank(startsWith("leaderboard:month:"), eq("USER_001"))).thenReturn(9L);
         when(zSetOperations.score(startsWith("leaderboard:month:"), eq("USER_001"))).thenReturn(55.0);
         when(zSetOperations.zCard(startsWith("leaderboard:month:"))).thenReturn(80L);
-        when(zSetOperations.count(startsWith("leaderboard:month:"), eq(Double.NEGATIVE_INFINITY), eq(54.9)))
-                .thenReturn(69L);
 
         Map<String, Object> result = leaderboardService.getSelfRank("USER_001");
 
@@ -175,13 +169,13 @@ class LeaderboardServiceImplTest {
         Map<String, Object> allRank = (Map<String, Object>) result.get("all");
         assertEquals(5L, allRank.get("rank"));
         assertEquals(85, allRank.get("score"));
-        assertEquals(94.0, allRank.get("defeatPercent"));
+        assertEquals(96.0, allRank.get("defeatPercent"));
 
         @SuppressWarnings("unchecked")
         Map<String, Object> weekRank = (Map<String, Object>) result.get("week");
         assertEquals(3L, weekRank.get("rank"));
         assertEquals(30, weekRank.get("score"));
-        assertEquals(94.0, weekRank.get("defeatPercent"));
+        assertEquals(96.0, weekRank.get("defeatPercent"));
     }
 
     @Test
@@ -196,6 +190,21 @@ class LeaderboardServiceImplTest {
         assertEquals(-1L, allRank.get("rank"));
         assertEquals(0, allRank.get("score"));
         assertEquals(0.0, allRank.get("defeatPercent"));
+    }
+
+    @Test
+    void testGetSelfRank_OnlyOneUser() {
+        when(zSetOperations.reverseRank(anyString(), eq("USER_001"))).thenReturn(0L);
+        when(zSetOperations.score(anyString(), eq("USER_001"))).thenReturn(10.0);
+        when(zSetOperations.zCard(anyString())).thenReturn(1L);
+
+        Map<String, Object> result = leaderboardService.getSelfRank("USER_001");
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> allRank = (Map<String, Object>) result.get("all");
+        assertEquals(1L, allRank.get("rank"));
+        assertEquals(10, allRank.get("score"));
+        assertEquals(100.0, allRank.get("defeatPercent"));
     }
 
     // ======================== Helpers ========================

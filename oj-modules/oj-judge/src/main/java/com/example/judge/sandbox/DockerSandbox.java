@@ -89,6 +89,7 @@ public abstract class DockerSandbox {
     /** 额外缓冲时间（秒），用于编译步骤 */
 
     protected static final long TIMEOUT_BUFFER = 1;
+    protected static final int COMPILE_TIMEOUT_MS = 30_000;
 
 
 
@@ -206,7 +207,7 @@ public abstract class DockerSandbox {
 
                 Map<String, Object> compileResult = runInDocker(compileCmd, tempDir,
 
-                        timeLimit + (int) TIMEOUT_BUFFER * 1000, memoryLimit, true);
+                        COMPILE_TIMEOUT_MS, memoryLimit, true);
 
                 if ((int) compileResult.get("exitCode") != 0) {
 

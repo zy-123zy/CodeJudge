@@ -10,6 +10,7 @@ import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -33,7 +34,7 @@ public class JudgeDlxConsumer {
     /**
      * 监听判题死信队列，兜底标记 submission 为 system_error
      */
-    @RabbitListener(queues = MqExchange.JUDGE_DLX_QUEUE)
+    @RabbitListener(queues = MqExchange.JUDGE_DLX_QUEUE, ackMode = "AUTO")
     public void onDlxMessage(Map<String, Object> msg) {
         String submissionId = (String) msg.get("submissionId");
         String problemId = (String) msg.get("problemId");
@@ -69,15 +70,16 @@ public class JudgeDlxConsumer {
             // 尝试通过 WebSocket 推送失败通知
             if (judgeConsumer != null) {
                 try {
-                    Map<String, Object> result = Map.of(
-                            "submissionId", submissionId,
-                            "status", "system_error",
-                            "errorInfo", errorInfo,
-                            "timeUsed", 0,
-                            "memoryUsed", 0,
-                            "passedCases", 0,
-                            "totalCases", 0
-                    );
+                    Map<String, Object> result = new LinkedHashMap<>();
+                    result.put("submissionId", submissionId);
+                    result.put("userId", userId);
+                    result.put("problemId", problemId);
+                    result.put("status", "system_error");
+                    result.put("errorInfo", errorInfo);
+                    result.put("timeUsed", 0);
+                    result.put("memoryUsed", 0);
+                    result.put("passedCases", 0);
+                    result.put("totalCases", 0);
                     judgeConsumer.onJudgeComplete(submissionId, problemId, null, userId, result);
                 } catch (Exception e) {
                     log.warn("死信消息 WebSocket 推送失败, submissionId={}", submissionId, e);

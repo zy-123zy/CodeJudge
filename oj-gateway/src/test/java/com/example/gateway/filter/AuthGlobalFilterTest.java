@@ -1,7 +1,7 @@
 package com.example.gateway.filter;
 
 import com.example.common.core.constant.Constants;
-import com.example.common.security.util.JwtUtil;
+import com.example.gateway.util.GatewayJwtUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,9 +29,9 @@ class AuthGlobalFilterTest {
 
     @Test
     void testPublicPathLoginShouldBypass() {
-        String token = JwtUtil.generateToken("USER_001", "user");
+        String token = GatewayJwtUtil.generateToken("USER_001", "user");
         assertNotNull(token, "应能生成有效 Token");
-        assertTrue(JwtUtil.validateToken(token), "Token 应该有效");
+        assertTrue(GatewayJwtUtil.validateToken(token), "Token 应该有效");
     }
 
     @Test
@@ -83,33 +83,33 @@ class AuthGlobalFilterTest {
     void testJwtTokenGenerateAndParse() {
         String userId = "USER_007";
         String role = "user";
-        String token = JwtUtil.generateToken(userId, role);
+        String token = GatewayJwtUtil.generateToken(userId, role);
 
         assertNotNull(token);
-        assertEquals(userId, JwtUtil.getUserId(token));
-        assertEquals(role, JwtUtil.getUserRole(token));
+        assertEquals(userId, GatewayJwtUtil.getUserId(token));
+        assertEquals(role, GatewayJwtUtil.getUserRole(token));
     }
 
     @Test
     void testExpiredTokenShouldFail() throws InterruptedException {
-        String token = JwtUtil.generateToken("USER_002", "user", 1L);
+        String token = GatewayJwtUtil.generateToken("USER_002", "user", 1L);
         assertNotNull(token);
 
         Thread.sleep(10);
 
-        assertTrue(JwtUtil.isExpired(token), "Token 应该已过期");
+        assertTrue(GatewayJwtUtil.isExpired(token), "Token 应该已过期");
     }
 
     @Test
     void testInvalidTokenShouldFailValidation() {
         String invalidToken = "this.is.an.invalid.token";
-        assertFalse(JwtUtil.validateToken(invalidToken), "无效 Token 应该验证失败");
+        assertFalse(GatewayJwtUtil.validateToken(invalidToken), "无效 Token 应该验证失败");
     }
 
     @Test
     void testAdminTokenHasCorrectRole() {
-        String token = JwtUtil.generateToken("USER_999", "admin");
-        assertEquals("admin", JwtUtil.getUserRole(token), "管理员 Token 应包含 admin 角色");
+        String token = GatewayJwtUtil.generateToken("USER_999", "admin");
+        assertEquals("admin", GatewayJwtUtil.getUserRole(token), "管理员 Token 应包含 admin 角色");
     }
 
     @Test

@@ -6,13 +6,14 @@
         <!-- Profile Card -->
         <div class="card profile-card">
           <div class="profile-header">
-            <div class="avatar-wrapper" @click="triggerUpload">
+            <!-- 头像上传暂未开放（OSS 配置完成后恢复 triggerUpload / handleAvatarChange） -->
+            <div class="avatar-wrapper">
               <n-avatar :src="profile.avatarUrl || undefined" :size="80" round>
                 {{ profile.nickname?.charAt(0) || 'U' }}
               </n-avatar>
-              <div class="avatar-overlay">更换头像</div>
+              <!-- <div class="avatar-overlay">更换头像</div> -->
             </div>
-            <input ref="fileInput" type="file" accept="image/*" hidden @change="handleAvatarChange" />
+            <!-- <input ref="fileInput" type="file" accept="image/*" hidden @change="handleAvatarChange" /> -->
             <div class="profile-info">
               <h3>{{ profile.nickname || '未设置昵称' }}</h3>
               <p class="profile-username">@{{ profile.username }}</p>
@@ -76,7 +77,7 @@
                 style="width: 140px"
                 placeholder="全部状态"
                 clearable
-                @update:value="loadSubmissions"
+                @update:value="handleSubFilterChange"
               />
             </div>
             <n-data-table
@@ -103,12 +104,13 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, h } from 'vue';
 import { NAvatar, NForm, NFormItem, NInput, NButton, NDataTable, NSelect, NPagination, NTag, useMessage, type DataTableColumn } from 'naive-ui';
-import { getUserInfo, updateUserInfo, uploadAvatar, getSubmissions, getUserStats } from '@/api/user';
+import { getUserInfo, updateUserInfo, getSubmissions, getUserStats } from '@/api/user';
+// import { uploadAvatar } from '@/api/user'; // 头像上传暂未开放
 import { useUserStore } from '@/store/user';
 
 const message = useMessage();
 const userStore = useUserStore();
-const fileInput = ref<HTMLInputElement | null>(null);
+// const fileInput = ref<HTMLInputElement | null>(null); // 头像上传暂未开放
 const saving = ref(false);
 
 const profile = reactive({
@@ -139,10 +141,21 @@ const statusOptions = [
   { label: '答案错误', value: 'wa' },
   { label: '超时', value: 'tle' },
   { label: '编译错误', value: 'ce' },
+  { label: '运行错误', value: 're' },
+  { label: '内存超限', value: 'mle' },
+  { label: '等待中', value: 'pending' },
+  { label: '判题中', value: 'running' },
 ];
 
 const submissionColumns: DataTableColumn[] = [
-  { title: '题目', key: 'problemId', ellipsis: { tooltip: true } },
+  {
+    title: '题目',
+    key: 'problemTitle',
+    ellipsis: { tooltip: true },
+    render(row: any) {
+      return row.problemTitle || row.problemId;
+    },
+  },
   {
     title: '状态',
     key: 'status',
@@ -160,23 +173,24 @@ const submissionColumns: DataTableColumn[] = [
   { title: '语言', key: 'language', width: 70 },
 ];
 
-function triggerUpload() {
-  fileInput.value?.click();
-}
-
-async function handleAvatarChange(e: Event) {
-  const target = e.target as HTMLInputElement;
-  const file = target.files?.[0];
-  if (!file) return;
-  try {
-    const url = await uploadAvatar(file);
-    profile.avatarUrl = url;
-    userStore.userInfo.avatarUrl = url;
-    message.success('头像已更新');
-  } catch (e: any) {
-    message.error(e.message || '头像上传失败');
-  }
-}
+// 头像上传暂未开放：OSS 配置完成后恢复以下两个函数
+// function triggerUpload() {
+//   fileInput.value?.click();
+// }
+//
+// async function handleAvatarChange(e: Event) {
+//   const target = e.target as HTMLInputElement;
+//   const file = target.files?.[0];
+//   if (!file) return;
+//   try {
+//     const url = await uploadAvatar(file);
+//     profile.avatarUrl = url;
+//     userStore.userInfo.avatarUrl = url;
+//     message.success('头像已更新');
+//   } catch (e: any) {
+//     message.error(e.message || '头像上传失败');
+//   }
+// }
 
 async function saveProfile() {
   saving.value = true;
@@ -193,6 +207,11 @@ async function saveProfile() {
   } finally {
     saving.value = false;
   }
+}
+
+function handleSubFilterChange() {
+  submissionPage.value = 1;
+  loadSubmissions(1);
 }
 
 async function loadSubmissions(page: number = 1) {

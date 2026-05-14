@@ -2,6 +2,7 @@ package com.example.system.service.impl;
 
 import com.example.system.dto.UserStatsResp;
 import com.example.system.entity.User;
+import com.example.system.mapper.SubmissionMapper;
 import com.example.system.mapper.UserMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,9 +13,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.RedisTemplate;
 
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -25,6 +27,9 @@ class StatsServiceImplTest {
 
     @Mock
     private UserMapper userMapper;
+
+    @Mock
+    private SubmissionMapper submissionMapper;
 
     @Mock
     private RedisTemplate<String, Object> redisTemplate;
@@ -77,8 +82,13 @@ class StatsServiceImplTest {
                 .submitCount(60)
                 .build();
         when(userMapper.selectById("USER_002")).thenReturn(user);
+        when(submissionMapper.countAcceptedProblemsByDifficulty("USER_002")).thenReturn(List.of(
+                Map.of("difficulty", "easy", "cnt", 10),
+                Map.of("difficulty", "medium", "cnt", 4),
+                Map.of("difficulty", "hard", "cnt", 1)
+        ));
 
-        when(redisTemplate.expire(anyString(), any(), any())).thenReturn(true);
+        when(redisTemplate.expire(anyString(), any())).thenReturn(true);
 
         UserStatsResp stats = statsService.getUserStats("USER_002");
 
@@ -87,10 +97,13 @@ class StatsServiceImplTest {
         assertEquals(60, stats.getSubmitCount());
         // acRate = 20/60 * 100 = 33.3
         assertEquals(33.3, stats.getAcRate(), 0.1);
+        assertEquals(10, stats.getDifficultyDistribution().get("easy"));
+        assertEquals(4, stats.getDifficultyDistribution().get("medium"));
+        assertEquals(1, stats.getDifficultyDistribution().get("hard"));
 
         // 验证回填了 Redis 缓存
         verify(hashOperations).putAll(eq("user:stats:USER_002"), anyMap());
-        verify(redisTemplate).expire(eq("user:stats:USER_002"), any(), any());
+        verify(redisTemplate).expire(eq("user:stats:USER_002"), any());
     }
 
     @Test
@@ -116,8 +129,9 @@ class StatsServiceImplTest {
                 .submitCount(0)
                 .build();
         when(userMapper.selectById("USER_003")).thenReturn(user);
+        when(submissionMapper.countAcceptedProblemsByDifficulty("USER_003")).thenReturn(Collections.emptyList());
 
-        when(redisTemplate.expire(anyString(), any(), any())).thenReturn(true);
+        when(redisTemplate.expire(anyString(), any())).thenReturn(true);
 
         UserStatsResp stats = statsService.getUserStats("USER_003");
 

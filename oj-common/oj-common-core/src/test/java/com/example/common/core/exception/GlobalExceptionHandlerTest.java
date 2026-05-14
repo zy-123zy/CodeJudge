@@ -2,6 +2,7 @@ package com.example.common.core.exception;
 
 import com.example.common.core.result.R;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
@@ -33,8 +34,10 @@ class GlobalExceptionHandlerTest {
     @Test
     void testHandleBusinessException() {
         BusinessException ex = new BusinessException(409, "用户名已存在");
-        R<?> result = handler.handleBusinessException(ex);
+        ResponseEntity<R<?>> response = handler.handleBusinessException(ex);
+        R<?> result = response.getBody();
 
+        assertEquals(409, response.getStatusCode().value());
         assertEquals(409, result.getCode());
         assertEquals("用户名已存在", result.getMessage());
         assertNull(result.getData());

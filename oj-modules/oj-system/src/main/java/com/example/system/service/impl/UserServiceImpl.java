@@ -7,7 +7,9 @@ import com.example.api.dto.SubmissionDTO;
 import com.example.common.file.util.OssUtil;
 import com.example.system.dto.LoginResp.UserInfo;
 import com.example.system.dto.UserUpdateReq;
+import com.example.system.entity.Problem;
 import com.example.system.entity.User;
+import com.example.system.mapper.ProblemMapper;
 import com.example.system.mapper.UserMapper;
 import com.example.system.service.UserService;
 import org.slf4j.Logger;
@@ -19,6 +21,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.io.ByteArrayInputStream;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * 用户信息服务实现
@@ -33,6 +38,9 @@ public class UserServiceImpl implements UserService {
 
     @Autowired(required = false)
     private OssUtil ossUtil;
+
+    @Autowired
+    private ProblemMapper problemMapper;
 
     @Autowired
     private JudgeClient judgeClient;
@@ -92,7 +100,19 @@ public class UserServiceImpl implements UserService {
     public Page<SubmissionDTO> getUserSubmissions(String userId, String status, int pageNum, int pageSize) {
         try {
             List<SubmissionDTO> submissions = judgeClient.listUserSubmissions(userId, status, pageNum, pageSize);
-            Long total = judgeClient.countUserSubmissions(userId);
+            Long total = judgeClient.countUserSubmissions(userId, status);
+            if (submissions != null && !submissions.isEmpty()) {
+                List<String> problemIds = submissions.stream()
+                        .map(SubmissionDTO::getProblemId)
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .collect(Collectors.toList());
+                if (!problemIds.isEmpty()) {
+                    Map<String, String> titleMap = problemMapper.selectBatchIds(problemIds).stream()
+                            .collect(Collectors.toMap(Problem::getId, Problem::getTitle, (a, b) -> a));
+                    submissions.forEach(s -> s.setProblemTitle(titleMap.get(s.getProblemId())));
+                }
+            }
 
             Page<SubmissionDTO> page = new Page<>(pageNum, pageSize);
             page.setRecords(submissions != null ? submissions : Collections.emptyList());

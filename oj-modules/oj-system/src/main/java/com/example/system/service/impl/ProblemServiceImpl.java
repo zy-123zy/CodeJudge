@@ -181,15 +181,17 @@ public class ProblemServiceImpl implements ProblemService {
 
     @Override
     @Transactional
-    public void incrementPassCount(String problemId, String userId, String submissionId) {
+    public boolean incrementPassCount(String problemId, String userId, String submissionId) {
         // 条件原子自增：仅当用户此前无其他 AC 记录时才 +1，消除 TOCTOU 竞态
         int affected = problemMapper.updatePassCountIfFirstAc(problemId, userId, submissionId);
         if (affected > 0) {
             // 首次 AC，同步原子自增用户通过数
             userMapper.incrementPassCount(userId);
             log.info("题目首次通过, problemId={}, userId={}", problemId, userId);
+            return true;
         } else {
             log.debug("题目非首次通过, problemId={}, userId={}", problemId, userId);
+            return false;
         }
     }
 }

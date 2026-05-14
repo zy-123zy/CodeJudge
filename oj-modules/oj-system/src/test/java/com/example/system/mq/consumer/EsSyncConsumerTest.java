@@ -23,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -83,7 +84,8 @@ class EsSyncConsumerTest {
     @Test
     @SuppressWarnings("unchecked")
     void testHandleProblemCreate() throws Exception {
-        String messageBody = "{\"operation\":\"create\",\"entityType\":\"problem\",\"entityId\":\"P001\",\"timestamp\":0}";
+        Map<String, Object> messageBody = Map.of(
+                "operation", "create", "entityType", "problem", "entityId", "P001", "timestamp", 0);
 
         when(problemMapper.selectById("P001")).thenReturn(sampleProblem);
         when(problemMapper.selectTagIdsByProblemId("P001")).thenReturn(Collections.emptyList());
@@ -97,7 +99,8 @@ class EsSyncConsumerTest {
 
     @Test
     void testHandleProblemListCreate() throws Exception {
-        String messageBody = "{\"operation\":\"create\",\"entityType\":\"problem_list\",\"entityId\":\"PL001\",\"timestamp\":0}";
+        Map<String, Object> messageBody = Map.of(
+                "operation", "create", "entityType", "problem_list", "entityId", "PL001", "timestamp", 0);
 
         when(problemListMapper.selectById("PL001")).thenReturn(sampleProblemList);
         when(esClient.index(any(IndexRequest.class))).thenReturn(mock(IndexResponse.class));
@@ -113,36 +116,39 @@ class EsSyncConsumerTest {
     @Test
     @SuppressWarnings("unchecked")
     void testHandleProblemUpdate() throws Exception {
-        String messageBody = "{\"operation\":\"update\",\"entityType\":\"problem\",\"entityId\":\"P001\",\"timestamp\":0}";
+        Map<String, Object> messageBody = Map.of(
+                "operation", "update", "entityType", "problem", "entityId", "P001", "timestamp", 0);
 
         when(problemMapper.selectById("P001")).thenReturn(sampleProblem);
         when(problemMapper.selectTagIdsByProblemId("P001")).thenReturn(Collections.emptyList());
-        when(esClient.update(any(UpdateRequest.class), eq(Map.class))).thenReturn(mock(UpdateResponse.class));
+        when(esClient.update(any(UpdateRequest.class), any(Class.class))).thenReturn(mock(UpdateResponse.class));
 
         esSyncConsumer.onMessage(messageBody, channel, 1L);
 
         verify(channel).basicAck(1L, false);
-        verify(esClient).update(any(UpdateRequest.class), eq(Map.class));
+        verify(esClient).update(any(UpdateRequest.class), any(Class.class));
     }
 
     @Test
     void testHandleProblemListUpdate() throws Exception {
-        String messageBody = "{\"operation\":\"update\",\"entityType\":\"problem_list\",\"entityId\":\"PL001\",\"timestamp\":0}";
+        Map<String, Object> messageBody = Map.of(
+                "operation", "update", "entityType", "problem_list", "entityId", "PL001", "timestamp", 0);
 
         when(problemListMapper.selectById("PL001")).thenReturn(sampleProblemList);
-        when(esClient.update(any(UpdateRequest.class), eq(Map.class))).thenReturn(mock(UpdateResponse.class));
+        when(esClient.update(any(UpdateRequest.class), any(Class.class))).thenReturn(mock(UpdateResponse.class));
 
         esSyncConsumer.onMessage(messageBody, channel, 1L);
 
         verify(channel).basicAck(1L, false);
-        verify(esClient).update(any(UpdateRequest.class), eq(Map.class));
+        verify(esClient).update(any(UpdateRequest.class), any(Class.class));
     }
 
     // ======================== Delete ========================
 
     @Test
     void testHandleProblemDelete() throws Exception {
-        String messageBody = "{\"operation\":\"delete\",\"entityType\":\"problem\",\"entityId\":\"P001\",\"timestamp\":0}";
+        Map<String, Object> messageBody = Map.of(
+                "operation", "delete", "entityType", "problem", "entityId", "P001", "timestamp", 0);
 
         when(esClient.delete(any(DeleteRequest.class))).thenReturn(mock(DeleteResponse.class));
 
@@ -154,7 +160,8 @@ class EsSyncConsumerTest {
 
     @Test
     void testHandleProblemListDelete() throws Exception {
-        String messageBody = "{\"operation\":\"delete\",\"entityType\":\"problem_list\",\"entityId\":\"PL001\",\"timestamp\":0}";
+        Map<String, Object> messageBody = Map.of(
+                "operation", "delete", "entityType", "problem_list", "entityId", "PL001", "timestamp", 0);
 
         when(esClient.delete(any(DeleteRequest.class))).thenReturn(mock(DeleteResponse.class));
 
@@ -168,7 +175,8 @@ class EsSyncConsumerTest {
 
     @Test
     void testOnMessageNackOnFailure() throws Exception {
-        String messageBody = "{\"operation\":\"create\",\"entityType\":\"problem\",\"entityId\":\"P001\",\"timestamp\":0}";
+        Map<String, Object> messageBody = Map.of(
+                "operation", "create", "entityType", "problem", "entityId", "P001", "timestamp", 0);
 
         when(problemMapper.selectById("P001")).thenThrow(new RuntimeException("DB error"));
 
@@ -180,7 +188,10 @@ class EsSyncConsumerTest {
 
     @Test
     void testOnMessageMissingFieldsShouldAck() throws Exception {
-        String messageBody = "{\"operation\":null,\"entityType\":null,\"entityId\":null}";
+        Map<String, Object> messageBody = new HashMap<>();
+        messageBody.put("operation", null);
+        messageBody.put("entityType", null);
+        messageBody.put("entityId", null);
 
         esSyncConsumer.onMessage(messageBody, channel, 1L);
 
@@ -191,7 +202,8 @@ class EsSyncConsumerTest {
 
     @Test
     void testCreateProblemSoftDeleted() throws Exception {
-        String messageBody = "{\"operation\":\"create\",\"entityType\":\"problem\",\"entityId\":\"P001\",\"timestamp\":0}";
+        Map<String, Object> messageBody = Map.of(
+                "operation", "create", "entityType", "problem", "entityId", "P001", "timestamp", 0);
 
         sampleProblem.setIsDeleted(1);
         when(problemMapper.selectById("P001")).thenReturn(sampleProblem);

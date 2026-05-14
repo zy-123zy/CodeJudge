@@ -136,6 +136,7 @@ public class JudgeServiceImpl implements JudgeService {
                 submissionId, finalStatus, passedCases, totalCases, maxTime, maxMemory);
 
         result.put("submissionId", submissionId);
+        result.put("userId", userId);
         result.put("status", finalStatus);
         result.put("timeUsed", maxTime);
         result.put("memoryUsed", (int) maxMemory);

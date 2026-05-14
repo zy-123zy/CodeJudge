@@ -148,13 +148,15 @@ function handleSearch() {
 
 <style scoped>
 .app-layout {
-  min-height: 100vh;
+  height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .app-header {
   height: 56px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -214,10 +216,14 @@ function handleSearch() {
 .app-body {
   display: flex;
   flex: 1;
+  min-height: 0;
 }
 
 .app-sidebar {
   width: 200px;
+  flex-shrink: 0;
+  height: 100%;
+  overflow-y: auto;
   border-right: 1px solid var(--color-border);
   background: var(--color-bg-primary);
   padding-top: 16px;
@@ -225,6 +231,7 @@ function handleSearch() {
 
 .app-content {
   flex: 1;
+  min-width: 0;
   padding: 24px;
   overflow-y: auto;
 }
