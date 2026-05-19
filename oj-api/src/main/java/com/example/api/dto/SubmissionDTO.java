@@ -16,6 +16,7 @@ public class SubmissionDTO {
 
     private String id;
     private String problemId;
+    private String problemTitle;
     private String userId;
     private String language;
     private String code;

@@ -3,10 +3,10 @@
       <h1 class="page-title page-header">题单管理</h1>
 
       <div class="admin-toolbar">
-        <n-input v-model:value="searchName" placeholder="搜索题单名称..." clearable style="width: 240px" @keydown.enter="loadProblemLists" />
+        <n-input v-model:value="searchName" placeholder="搜索题单名称..." clearable style="width: 240px" @keydown.enter="loadProblemLists()" />
         <n-select v-model:value="filterType" :options="typeOptions" placeholder="类型筛选" clearable style="width: 120px" />
         <n-button type="primary" @click="showCreateDialog">新建题单</n-button>
-        <n-button @click="loadProblemLists">刷新</n-button>
+        <n-button @click="loadProblemLists()">刷新</n-button>
       </div>
 
       <div class="card">
@@ -37,6 +37,16 @@
           <n-form-item label="类型">
             <n-select v-model:value="form.type" :options="typeOptions" />
           </n-form-item>
+          <n-form-item label="题目列表">
+            <n-select
+              v-model:value="selectedProblemIds"
+              multiple
+              filterable
+              :options="problemOptions"
+              :loading="problemLoading"
+              placeholder="选择要加入题单的题目"
+            />
+          </n-form-item>
         </n-form>
         <template #footer>
           <div class="dialog-footer">
@@ -55,6 +65,7 @@ import {
   NPagination, useMessage, useDialog, type DataTableColumn,
 } from 'naive-ui';
 import { get, post, put, del } from '@/utils/request';
+import { getProblemList } from '@/api/problem';
 
 const message = useMessage();
 const dialog = useDialog();
@@ -79,6 +90,10 @@ const form = ref({
   type: 'topic',
 });
 
+const problemOptions = ref<{ label: string; value: string }[]>([]);
+const problemLoading = ref(false);
+const selectedProblemIds = ref<string[]>([]);
+
 const typeOptions = [
   { label: '专题', value: 'topic' },
   { label: '面试', value: 'interview' },
@@ -95,6 +110,7 @@ const columns: DataTableColumn[] = [
       return h(NTag, { bordered: false, size: 'small' }, { default: () => labels[row.type] || row.type });
     },
   },
+  { title: '题目数', key: 'problemCount', width: 80 },
   { title: '完成数', key: 'completeCount', width: 80 },
   {
     title: '操作', key: 'actions', width: 160,
@@ -120,14 +136,35 @@ async function loadProblemLists(p: number = page.value) {
   finally { loading.value = false; }
 }
 
+async function loadProblemOptions() {
+  problemLoading.value = true;
+  const options: { label: string; value: string }[] = [];
+  try {
+    for (let p = 1; p <= 10; p++) {
+      const res = await getProblemList({ page: p, size: 100, orderBy: 'createTime', orderDir: 'DESC' });
+      const records = res?.records || [];
+      records.forEach((item: any) => {
+        options.push({ label: item.title, value: item.id });
+      });
+      if (records.length < 100) break;
+    }
+    problemOptions.value = options;
+  } catch {
+    problemOptions.value = [];
+  } finally {
+    problemLoading.value = false;
+  }
+}
+
 function showCreateDialog() {
   dialogTitle.value = '新建题单';
   editingId.value = null;
   Object.assign(form.value, { name: '', description: '', coverUrl: '', type: 'topic' });
+  selectedProblemIds.value = [];
   dialogVisible.value = true;
 }
 
-function showEditDialog(row: any) {
+async function showEditDialog(row: any) {
   dialogTitle.value = '编辑题单';
   editingId.value = row.id;
   Object.assign(form.value, {
@@ -136,19 +173,32 @@ function showEditDialog(row: any) {
     coverUrl: row.coverUrl || '',
     type: row.type || 'topic',
   });
+  selectedProblemIds.value = [];
+  try {
+    const res = await get<any>(`/problem-list/${row.id}`);
+    selectedProblemIds.value = (res?.problems || []).map((item: any) => item.problemId);
+  } catch {
+    selectedProblemIds.value = [];
+  }
   dialogVisible.value = true;
 }
 
 async function handleSave() {
   saving.value = true;
   try {
-    const data = { name: form.value.name, description: form.value.description, coverUrl: form.value.coverUrl, type: form.value.type };
+    const data = {
+      name: form.value.name,
+      description: form.value.description,
+      coverUrl: form.value.coverUrl,
+      type: form.value.type,
+      items: selectedProblemIds.value.map((problemId, index) => ({ problemId, sortOrder: index })),
+    };
     if (editingId.value) {
       await put(`/problem-list/${editingId.value}`, data);
-      message.success('题单已更新');
+      message.success(`题单已更新，共 ${selectedProblemIds.value.length} 道题`);
     } else {
       await post('/problem-list', data);
-      message.success('题单已创建');
+      message.success(`题单已创建，共 ${selectedProblemIds.value.length} 道题`);
     }
     dialogVisible.value = false;
     loadProblemLists();
@@ -174,7 +224,10 @@ async function handleDelete(row: any) {
 
 function handlePageChange(p: number) { loadProblemLists(p); }
 
-onMounted(() => loadProblemLists());
+onMounted(() => {
+  loadProblemLists();
+  loadProblemOptions();
+});
 </script>
 
 <style scoped>

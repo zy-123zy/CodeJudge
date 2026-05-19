@@ -47,4 +47,24 @@ public interface SubmissionMapper extends BaseMapper<Submission> {
      */
     @Select("SELECT COUNT(*) FROM submission WHERE user_id = #{userId}")
     long countByUserId(@Param("userId") String userId);
+
+    /**
+     * 分页查询用户提交记录（支持按状态筛选）
+     */
+    @Select("<script>SELECT id, problem_id, user_id, language, status, time_used, memory_used " +
+            "FROM submission WHERE user_id = #{userId} " +
+            "<if test='status != null and status != \"\"'>AND status = #{status} </if>" +
+            "ORDER BY create_time DESC LIMIT #{offset}, #{limit}</script>")
+    List<Submission> selectByUserIdPaged(@Param("userId") String userId,
+                                         @Param("status") String status,
+                                         @Param("offset") int offset,
+                                         @Param("limit") int limit);
+
+    /**
+     * 统计用户提交总数（支持按状态筛选）
+     */
+    @Select("<script>SELECT COUNT(*) FROM submission WHERE user_id = #{userId} " +
+            "<if test='status != null and status != \"\"'>AND status = #{status} </if></script>")
+    long countByUserIdFiltered(@Param("userId") String userId,
+                               @Param("status") String status);
 }

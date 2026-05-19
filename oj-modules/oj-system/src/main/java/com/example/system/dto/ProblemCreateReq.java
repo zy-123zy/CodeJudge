@@ -2,6 +2,8 @@ package com.example.system.dto;
 
 import lombok.Data;
 
+import java.util.List;
+
 /**
  * 题目创建请求 DTO（仅包含客户端可写的字段）
  */
@@ -34,4 +36,7 @@ public class ProblemCreateReq {
 
     /** 是否公开：1-公开 0-私有 */
     private Integer isPublic;
+
+    /** 标签 ID 列表（可多选） */
+    private List<String> tagIds;
 }

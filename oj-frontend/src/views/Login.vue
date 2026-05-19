@@ -27,12 +27,13 @@
 
 <script setup lang="ts">
 import { ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRouter, useRoute } from 'vue-router';
 import { NForm, NFormItem, NInput, NButton, useMessage, type FormRules, type FormInst } from 'naive-ui';
 import { login as loginApi } from '@/api/user';
 import { useUserStore } from '@/store/user';
 
 const router = useRouter();
+const route = useRoute();
 const message = useMessage();
 const userStore = useUserStore();
 const formRef = ref<FormInst | null>(null);
@@ -73,7 +74,10 @@ async function handleLogin() {
       passCount: resp.userInfo.passCount,
     });
     message.success('登录成功');
-    router.push('/');
+    const target = resp.userInfo.role === 'admin'
+      ? '/admin/problems'
+      : ((route.query.redirect as string) || '/');
+    router.push(target);
   } catch (e: any) {
     message.error(e.message || '登录失败');
   } finally {
@@ -84,7 +88,7 @@ async function handleLogin() {
 
 <style scoped>
 .auth-page {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;

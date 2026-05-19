@@ -38,9 +38,9 @@ public class InternalFeignConfig {
             @Override
             public void apply(RequestTemplate template) {
                 String token = environment.getProperty("oj.security.internal-token", "hoj-internal-secret-token");
-                log.warn("[Feign] Internal token value from Environment: {}", token);
                 if (token != null && !token.isEmpty()) {
                     template.header(Constants.HEADER_INTERNAL_TOKEN, token);
+                    log.debug("[Feign] Internal token configured");
                 }
             }
         };

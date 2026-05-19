@@ -1,6 +1,11 @@
 package com.example.common.mybatis.handler;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.apache.ibatis.reflection.MetaObject;
 import org.apache.ibatis.reflection.ReflectorFactory;
 import org.apache.ibatis.reflection.factory.DefaultObjectFactory;
@@ -30,6 +35,9 @@ class TimeMetaObjectHandlerTest {
         objectFactory = new DefaultObjectFactory();
         objectWrapperFactory = new DefaultObjectWrapperFactory();
         reflectorFactory = new org.apache.ibatis.reflection.DefaultReflectorFactory();
+        TableInfoHelper.initTableInfo(
+                new MapperBuilderAssistant(new MybatisConfiguration(), ""),
+                TestEntity.class);
     }
 
     @Test
@@ -90,7 +98,9 @@ class TimeMetaObjectHandlerTest {
     // --- helper class ---
 
     public static class TestEntity {
+        @TableField(fill = FieldFill.INSERT)
         private LocalDateTime createTime;
+        @TableField(fill = FieldFill.INSERT_UPDATE)
         private LocalDateTime updateTime;
 
         public LocalDateTime getCreateTime() {

@@ -41,6 +41,7 @@ public class ProblemListServiceImpl implements ProblemListService {
     private static final int HOT_LIST_LIMIT = 10;
     private static final long HOT_CACHE_TTL_MINUTES = 5;
     private static final long DETAIL_CACHE_TTL_MINUTES = 3;
+    private static final String HOT_LIST_ALL = "all";
 
     @Autowired
     private ProblemListMapper problemListMapper;
@@ -76,12 +77,9 @@ public class ProblemListServiceImpl implements ProblemListService {
         // 事务提交后再清除缓存 + 发送 ES 同步，避免事务回滚导致缓存/ES 脏数据
         String listId = problemList.getId();
         String listType = problemList.getType();
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                evictHotCache(listType);
-                esSyncProducer.sendProblemListCreate(listId);
-            }
+        runAfterCommit(() -> {
+            evictHotCache(listType);
+            esSyncProducer.sendProblemListCreate(listId);
         });
         return problemList;
     }
@@ -108,15 +106,12 @@ public class ProblemListServiceImpl implements ProblemListService {
         // 事务提交后再清除缓存 + 发送 ES 同步
         String finalType = existing.getType();
         boolean typeChanged = update.getType() != null && !update.getType().equals(originalType);
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                evictHotCache(finalType);
-                if (typeChanged) {
-                    evictHotCache(originalType);
-                }
-                esSyncProducer.sendProblemListUpdate(id);
+        runAfterCommit(() -> {
+            evictHotCache(finalType);
+            if (typeChanged) {
+                evictHotCache(originalType);
             }
+            esSyncProducer.sendProblemListUpdate(id);
         });
         return existing;
     }
@@ -130,19 +125,17 @@ public class ProblemListServiceImpl implements ProblemListService {
         }
         // 清理题单-题目关联
         problemListItemMapper.deleteByListId(id);
-        // 软删除题单本身
-        existing.setIsDeleted(Constants.IS_DELETED);
-        problemListMapper.updateById(existing);
+        // 软删除题单本身（MyBatis-Plus 逻辑删除：is_deleted = 1）
+        if (problemListMapper.deleteById(id) == 0) {
+            throw new BusinessException(404, "题单不存在");
+        }
         log.info("题单软删除成功, id={}", id);
 
         // 事务提交后再清除缓存 + 发送 ES 同步（软删除 → ES 删除）
         String listType = existing.getType();
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                evictHotCache(listType);
-                esSyncProducer.sendProblemListDelete(id);
-            }
+        runAfterCommit(() -> {
+            evictHotCache(listType);
+            esSyncProducer.sendProblemListDelete(id);
         });
     }
 
@@ -158,11 +151,8 @@ public class ProblemListServiceImpl implements ProblemListService {
 
     @Override
     public List<ProblemList> getHotProblemLists(String type) {
-        if (type == null || type.isEmpty()) {
-            return Collections.emptyList();
-        }
-
-        String cacheKey = RedisKey.problemListHotKey(type);
+        String cacheType = (type == null || type.isEmpty()) ? HOT_LIST_ALL : type;
+        String cacheKey = RedisKey.problemListHotKey(cacheType);
         Object cached = redisTemplate.opsForValue().get(cacheKey);
         if (cached != null) {
             log.debug("热门题单命中缓存, type={}", type);
@@ -435,11 +425,65 @@ public class ProblemListServiceImpl implements ProblemListService {
         return problemListFavoriteMapper.selectFavoritesByUserId(new Page<>(page, size), userId);
     }
 
+    @Override
+    public void incrementCompleteIfAllSolved(String userId, List<String> problemListIds) {
+        if (userId == null || problemListIds == null || problemListIds.isEmpty()) {
+            return;
+        }
+
+        for (String listId : problemListIds) {
+            if (listId == null) {
+                continue;
+            }
+            List<ProblemListItem> items = problemListItemMapper.selectByListIdOrderBySort(listId);
+            if (items == null || items.isEmpty()) {
+                continue;
+            }
+
+            List<String> problemIds = items.stream()
+                    .map(ProblemListItem::getProblemId)
+                    .collect(Collectors.toList());
+            List<String> acceptedIds = submissionMapper.selectAcceptedProblemIds(userId, problemIds);
+            if (acceptedIds.size() < problemIds.size()) {
+                continue;
+            }
+
+            // Redis SETNX 保证每个用户对每个题单只计一次完成
+            String completionKey = RedisKey.problemListCompletedKey(userId, listId);
+            Boolean firstTime = redisTemplate.opsForValue().setIfAbsent(completionKey, "1");
+            if (!Boolean.TRUE.equals(firstTime)) {
+                continue;
+            }
+
+            int updated = problemListMapper.incrementCompleteCount(listId);
+            if (updated > 0) {
+                ProblemList problemList = problemListMapper.selectById(listId);
+                evictHotCache(problemList != null ? problemList.getType() : null);
+                esSyncProducer.sendProblemListUpdate(listId);
+                log.info("题单完成人数 +1, userId={}, listId={}", userId, listId);
+            }
+        }
+    }
+
     // ======================== 内部方法 ========================
+
+    private void runAfterCommit(Runnable action) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
+                }
+            });
+        } else {
+            action.run();
+        }
+    }
 
     private void evictHotCache(String type) {
         if (type != null && !type.isEmpty()) {
             redisTemplate.delete(RedisKey.problemListHotKey(type));
         }
+        redisTemplate.delete(RedisKey.problemListHotKey(HOT_LIST_ALL));
     }
 }

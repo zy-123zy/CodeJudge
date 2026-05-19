@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -68,8 +69,19 @@ public class ProblemListController {
     @Operation(summary = "管理员创建题单")
     @RequireRole("admin")
     @PostMapping("/problem-list")
-    public R<ProblemList> createProblemList(@RequestBody ProblemList problemList) {
+    public R<ProblemList> createProblemList(@RequestBody Map<String, Object> body) {
+        ProblemList problemList = new ProblemList();
+        if (body.containsKey("name")) problemList.setName((String) body.get("name"));
+        if (body.containsKey("coverUrl")) problemList.setCoverUrl((String) body.get("coverUrl"));
+        if (body.containsKey("description")) problemList.setDescription((String) body.get("description"));
+        if (body.containsKey("type")) problemList.setType((String) body.get("type"));
+
         ProblemList created = problemListService.createProblemList(problemList);
+
+        List<ProblemListItem> items = parseItems(body.get("items"));
+        if (!items.isEmpty()) {
+            problemListService.updateProblemListItems(created.getId(), items);
+        }
         return R.ok(created);
     }
 
@@ -92,19 +104,7 @@ public class ProblemListController {
 
         // 如果请求中包含题目列表，更新关联
         if (body.containsKey("items")) {
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> rawItems = (List<Map<String, Object>>) body.get("items");
-            if (rawItems != null) {
-                List<ProblemListItem> items = rawItems.stream().map(m -> {
-                    ProblemListItem item = new ProblemListItem();
-                    item.setProblemId((String) m.get("problemId"));
-                    if (m.containsKey("sortOrder") && m.get("sortOrder") != null) {
-                        item.setSortOrder(((Number) m.get("sortOrder")).intValue());
-                    }
-                    return item;
-                }).toList();
-                problemListService.updateProblemListItems(id, items);
-            }
+            problemListService.updateProblemListItems(id, parseItems(body.get("items")));
         }
 
         return R.ok(result);
@@ -173,5 +173,21 @@ public class ProblemListController {
             @RequestHeader(value = "X-User-Id") String userId) {
         IPage<ProblemList> result = problemListService.getUserFavorites(page, size, userId);
         return R.ok(result);
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<ProblemListItem> parseItems(Object rawItems) {
+        if (!(rawItems instanceof List)) {
+            return Collections.emptyList();
+        }
+        List<Map<String, Object>> items = (List<Map<String, Object>>) rawItems;
+        return items.stream().map(m -> {
+            ProblemListItem item = new ProblemListItem();
+            item.setProblemId((String) m.get("problemId"));
+            if (m.containsKey("sortOrder") && m.get("sortOrder") != null) {
+                item.setSortOrder(((Number) m.get("sortOrder")).intValue());
+            }
+            return item;
+        }).toList();
     }
 }

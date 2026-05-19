@@ -10,6 +10,10 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * Gateway 侧 JWT 工具类（WebFlux 友好，不依赖 Servlet 版 oj-common-security）
@@ -83,5 +87,44 @@ public final class GatewayJwtUtil {
     public static String getJwtVersion(String token) {
         Claims claims = parseToken(token);
         return (String) claims.get("jwt_version");
+    }
+
+    /**
+     * 生成 JWT Token（测试及内部工具使用）
+     */
+    public static String generateToken(String userId, String role) {
+        return generateToken(userId, role, 720L * 60 * 1000);
+    }
+
+    /**
+     * 生成 JWT Token（自定义过期时间）
+     */
+    public static String generateToken(String userId, String role, long expiration) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put(Constants.HEADER_USER_ID.toLowerCase().replace("-", "_"), userId);
+        claims.put(Constants.HEADER_USER_ROLE.toLowerCase().replace("-", "_"), role);
+        claims.put("jwt_version", UUID.randomUUID().toString());
+
+        Date now = new Date();
+        Date expireAt = new Date(now.getTime() + expiration);
+
+        return Jwts.builder()
+                .claims(claims)
+                .issuedAt(now)
+                .expiration(expireAt)
+                .signWith(requireSecretKey())
+                .compact();
+    }
+
+    /**
+     * 判断 Token 是否已过期
+     */
+    public static boolean isExpired(String token) {
+        try {
+            Claims claims = parseToken(token);
+            return claims.getExpiration() == null || claims.getExpiration().before(new Date());
+        } catch (Exception e) {
+            return true;
+        }
     }
 }

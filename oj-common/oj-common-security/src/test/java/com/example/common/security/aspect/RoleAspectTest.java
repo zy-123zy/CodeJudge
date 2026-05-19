@@ -134,7 +134,9 @@ class RoleAspectTest {
     }
 
     private RequireRole createRequireRole(String role) {
-        return () -> role;
+        RequireRole annotation = mock(RequireRole.class);
+        when(annotation.value()).thenReturn(role);
+        return annotation;
     }
 
     // Dummy class for method signature

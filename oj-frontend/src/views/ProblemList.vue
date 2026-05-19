@@ -48,17 +48,24 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { NSelect, NPagination } from 'naive-ui';
 import TagTree from '@/components/TagTree.vue';
 import SearchBar from '@/components/SearchBar.vue';
 import ProblemTable from '@/components/ProblemTable.vue';
 import { getProblemList } from '@/api/problem';
+import { useSearchStore } from '@/store/search';
 
 const route = useRoute();
 
-const searchKeyword = ref('');
+const searchStore = useSearchStore();
+const searchKeyword = computed({
+  get: () => searchStore.keyword,
+  set: (value: string) => {
+    searchStore.keyword = value;
+  },
+});
 const difficultyFilter = ref<string | null>(null);
 const selectedTags = ref<string[]>([]);
 const problems = ref<any[]>([]);
@@ -138,6 +145,15 @@ onMounted(() => {
     searchKeyword.value = kw;
   }
   loadProblems();
+});
+
+watch(() => route.query.keyword, (kw) => {
+  searchKeyword.value = typeof kw === 'string' ? kw : '';
+});
+
+watch(searchKeyword, () => {
+  currentPage.value = 1;
+  debouncedLoad();
 });
 </script>
 

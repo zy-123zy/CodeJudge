@@ -19,6 +19,12 @@ public class WebSocketConfig implements WebSocketConfigurer {
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry.addHandler(judgeWebSocketHandler, "/ws/judge/{submissionId}")
-                .setAllowedOrigins("http://localhost:5173", "http://localhost:8080");
+                .setAllowedOriginPatterns(
+                        "http://localhost:*",
+                        "http://127.0.0.1:*",
+                        "http://frp-bus.com:*",
+                        "http://*.frp-bus.com:*",
+                        "https://frp-bus.com:*",
+                        "https://*.frp-bus.com:*");
     }
 }

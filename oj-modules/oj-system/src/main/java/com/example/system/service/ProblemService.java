@@ -60,6 +60,7 @@ public interface ProblemService {
      * @param problemId   题目 ID
      * @param userId      用户 ID
      * @param submissionId 当前提交 ID（用于排除自身以判定是否首次 AC）
+     * @return 是否首次 AC（已原子更新 pass_count）
      */
-    void incrementPassCount(String problemId, String userId, String submissionId);
+    boolean incrementPassCount(String problemId, String userId, String submissionId);
 }

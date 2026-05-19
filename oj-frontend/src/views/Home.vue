@@ -181,33 +181,35 @@ onMounted(async () => {
 
 <style scoped>
 .home-page {
-  max-width: 1100px;
+  max-width: 1180px;
   margin: 0 auto;
 }
 
 .hero-section {
-  text-align: center;
-  padding: 48px 24px 40px;
+  text-align: left;
+  padding: 36px 0 32px;
 }
 
 .hero-title {
-  font-size: var(--font-size-xxl);
+  font-size: var(--font-size-display);
   font-weight: 700;
   color: var(--color-text-primary);
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 
 .hero-desc {
+  max-width: 640px;
   font-size: var(--font-size-md);
   color: var(--color-text-secondary);
-  margin-bottom: 28px;
+  line-height: 1.6;
+  margin-bottom: 24px;
 }
 
 .hero-search {
   display: flex;
   gap: 12px;
-  max-width: 540px;
-  margin: 0 auto;
+  max-width: 680px;
+  margin: 0;
 }
 
 .hero-search .n-input {
@@ -215,7 +217,7 @@ onMounted(async () => {
 }
 
 .section {
-  margin-bottom: 36px;
+  margin-bottom: 40px;
 }
 
 .section-header {
@@ -227,18 +229,19 @@ onMounted(async () => {
 
 .section-title {
   font-size: var(--font-size-lg);
-  font-weight: 600;
+  font-weight: 650;
 }
 
 .section-more {
   font-size: var(--font-size-sm);
+  font-weight: 500;
   color: var(--color-primary);
 }
 
 .problem-list-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 16px;
+  gap: 18px;
 }
 
 .problem-list-card {
@@ -253,7 +256,7 @@ onMounted(async () => {
 }
 
 .card-cover {
-  height: 100px;
+  height: 110px;
   background: var(--color-primary-light);
   display: flex;
   align-items: center;
@@ -269,7 +272,7 @@ onMounted(async () => {
 }
 
 .card-body {
-  padding: 14px;
+  padding: 16px;
 }
 
 .card-name {
@@ -281,7 +284,8 @@ onMounted(async () => {
 .card-desc {
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
-  margin-bottom: 10px;
+  line-height: 1.55;
+  margin-bottom: 12px;
 }
 
 .card-meta {

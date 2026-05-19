@@ -7,6 +7,7 @@ import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 提交记录 Mapper
@@ -44,6 +45,28 @@ public interface SubmissionMapper extends BaseMapper<Submission> {
      */
     @Select("SELECT COUNT(DISTINCT user_id) FROM submission WHERE problem_id = #{problemId} AND status = 'accepted'")
     int countAcceptedByProblemId(@Param("problemId") String problemId);
+
+    /**
+     * 按题目难度统计用户已通过（去重题目）的数量，用于个人刷题统计
+     */
+    @Select("SELECT p.difficulty AS difficulty, COUNT(DISTINCT s.problem_id) AS cnt " +
+            "FROM submission s INNER JOIN problem p ON s.problem_id = p.id " +
+            "WHERE s.user_id = #{userId} AND LOWER(s.status) = 'accepted' " +
+            "GROUP BY p.difficulty")
+    List<Map<String, Object>> countAcceptedProblemsByDifficulty(@Param("userId") String userId);
+
+    /**
+     * 统计用户通过（去重题目）的题目数量
+     */
+    @Select("SELECT COUNT(DISTINCT problem_id) FROM submission "
+            + "WHERE user_id = #{userId} AND LOWER(status) = 'accepted'")
+    int countDistinctAcceptedProblemsByUserId(@Param("userId") String userId);
+
+    /**
+     * 统计用户提交总数
+     */
+    @Select("SELECT COUNT(*) FROM submission WHERE user_id = #{userId}")
+    long countByUserId(@Param("userId") String userId);
 
     /**
      * 更新提交的判题结果

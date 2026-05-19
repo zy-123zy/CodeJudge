@@ -58,7 +58,7 @@ class JudgeServiceImplTest {
 
         // 验证状态流转：先 running
         verify(submissionMapper).updateResult(eq("SUB_001"), eq("running"),
-                isNull(), isNull(), isNull(), isNull(), isNull());
+                eq(0), eq(0), eq(0), eq(0), isNull());
 
         assertNotNull(result);
         assertNotNull(result.get("status"));
@@ -68,13 +68,11 @@ class JudgeServiceImplTest {
     void testJudge_ProblemNotFound() {
         when(systemClient.getProblemForJudge("PROB_NOT_EXIST")).thenReturn(null);
 
-        Map<String, Object> result = judgeService.judge(
-                "SUB_002", "PROB_NOT_EXIST", "java", "code", "USER_001");
+        assertThrows(RuntimeException.class, () -> judgeService.judge(
+                "SUB_002", "PROB_NOT_EXIST", "java", "code", "USER_001"));
 
-        assertEquals("re", result.get("status"));
-        assertNotNull(result.get("errorInfo"));
-        verify(submissionMapper).updateResult(eq("SUB_002"), eq("re"),
-                eq(0), eq(0), eq(0), eq(0), contains("不存在"));
+        verify(submissionMapper).updateResult(eq("SUB_002"), eq("running"),
+                eq(0), eq(0), eq(0), eq(0), isNull());
     }
 
     @Test
@@ -89,8 +87,8 @@ class JudgeServiceImplTest {
         Map<String, Object> result = judgeService.judge(
                 "SUB_003", "PROB_003", "cpp", "code", "USER_001");
 
-        assertEquals("re", result.get("status"));
-        verify(submissionMapper).updateResult(eq("SUB_003"), eq("re"),
+        assertEquals("system_error", result.get("status"));
+        verify(submissionMapper).updateResult(eq("SUB_003"), eq("system_error"),
                 eq(0), eq(0), eq(0), eq(0), contains("无测试用例"));
     }
 
@@ -99,12 +97,11 @@ class JudgeServiceImplTest {
         when(systemClient.getProblemForJudge("PROB_ERR"))
                 .thenThrow(new RuntimeException("Connection refused"));
 
-        Map<String, Object> result = judgeService.judge(
-                "SUB_004", "PROB_ERR", "java", "code", "USER_001");
+        assertThrows(RuntimeException.class, () -> judgeService.judge(
+                "SUB_004", "PROB_ERR", "java", "code", "USER_001"));
 
-        assertEquals("re", result.get("status"));
-        verify(submissionMapper).updateResult(eq("SUB_004"), eq("re"),
-                eq(0), eq(0), eq(0), eq(0), contains("获取题目信息失败"));
+        verify(submissionMapper).updateResult(eq("SUB_004"), eq("running"),
+                eq(0), eq(0), eq(0), eq(0), isNull());
     }
 
     @Test

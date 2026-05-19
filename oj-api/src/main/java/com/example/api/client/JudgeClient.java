@@ -1,5 +1,6 @@
 package com.example.api.client;
 
+import com.example.api.config.InternalFeignConfig;
 import com.example.api.dto.SubmissionDTO;
 import com.example.api.fallback.JudgeClientFallback;
 import org.springframework.cloud.openfeign.FeignClient;
@@ -17,7 +18,9 @@ import java.util.Map;
  * <p>
  * 供 oj-system 等微服务远程调用 oj-judge 内部接口
  */
-@FeignClient(name = "oj-judge", path = "/api/judge", fallback = JudgeClientFallback.class)
+@FeignClient(name = "oj-judge", path = "/api/judge",
+        configuration = InternalFeignConfig.class,
+        fallback = JudgeClientFallback.class)
 public interface JudgeClient {
 
     /**
@@ -60,5 +63,6 @@ public interface JudgeClient {
      * @return 提交总数
      */
     @GetMapping("/submission/user/{userId}/count")
-    Long countUserSubmissions(@PathVariable("userId") String userId);
+    Long countUserSubmissions(@PathVariable("userId") String userId,
+                              @RequestParam(value = "status", required = false) String status);
 }

@@ -23,8 +23,9 @@ import java.util.UUID;
 /**
  * 认证服务实现
  * <p>
- * 鉴权采用纯无状态 JWT：登录/注册签发 Token，Token 到期前一直有效，
- * 不在服务端维护可主动登出的 session（故无需 Redis session 存储）。
+ * 单端登录：登录/注册签发含 jwt_version 的 Token，并把该版本写入 Redis
+ * （jwt:session:version:{userId}），网关拦截时比对版本，新登录会使旧 Token 立即失效；
+ * 登出/封禁时更新版本号同样使已签发 Token 失效。
  */
 @Service
 public class AuthServiceImpl implements AuthService {
@@ -69,8 +70,9 @@ public class AuthServiceImpl implements AuthService {
         userMapper.insert(user);
         log.info("用户注册成功, userId={}, username={}", user.getId(), user.getUsername());
 
-        // 注册即登录：生成 JWT Token（纯无状态，不写 session）
+        // 注册即登录：生成 JWT Token 并激活唯一会话
         String token = JwtUtil.generateToken(user.getId(), user.getRole());
+        activateSession(user.getId(), token);
         LoginResp.UserInfo userInfo = buildUserInfo(user);
 
         return LoginResp.builder()
@@ -97,8 +99,9 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException(400, "用户名或密码错误");
         }
 
-        // 生成 JWT Token（纯无状态，不写 session）
+        // 生成 JWT Token 并激活唯一会话（新登录顶掉旧登录）
         String token = JwtUtil.generateToken(user.getId(), user.getRole());
+        activateSession(user.getId(), token);
         LoginResp.UserInfo userInfo = buildUserInfo(user);
 
         log.info("用户登录成功, userId={}, username={}", user.getId(), user.getUsername());
@@ -118,6 +121,18 @@ public class AuthServiceImpl implements AuthService {
                 newVersion,
                 SESSION_VERSION_TTL);
         log.info("用户登出成功, userId={}", userId);
+    }
+
+    /**
+     * 记录当前登录会话版本：覆盖 Redis 中的旧版本，实现单端登录
+     */
+    private void activateSession(String userId, String token) {
+        String jwtVersion = JwtUtil.getJwtVersion(token);
+        redisTemplate.opsForValue().set(
+                RedisKey.jwtSessionVersionKey(userId),
+                jwtVersion,
+                SESSION_VERSION_TTL);
+        log.info("用户单端登录会话已激活, userId={}", userId);
     }
 
     /**

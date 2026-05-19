@@ -2,7 +2,12 @@ package com.example.common.security.util;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.security.Keys;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -10,6 +15,13 @@ import static org.junit.jupiter.api.Assertions.*;
  * JWT 工具类单元测试
  */
 class JwtUtilTest {
+
+    @BeforeEach
+    void setUp() {
+        ReflectionTestUtils.setField(JwtUtil.class, "secretKey",
+                Keys.hmacShaKeyFor("test-jwt-secret-key-for-unit-testing-must-be-64bytes-long!!"
+                        .getBytes(StandardCharsets.UTF_8)));
+    }
 
     @Test
     void testGenerateToken() {
@@ -37,6 +49,16 @@ class JwtUtilTest {
     void testGetUserRole() {
         String token = JwtUtil.generateToken("1001", "admin");
         assertEquals("admin", JwtUtil.getUserRole(token));
+    }
+
+    @Test
+    void testGetJwtVersion() {
+        String token1 = JwtUtil.generateToken("1001", "user");
+        String token2 = JwtUtil.generateToken("1001", "user");
+
+        assertNotNull(JwtUtil.getJwtVersion(token1));
+        assertNotNull(JwtUtil.getJwtVersion(token2));
+        assertNotEquals(JwtUtil.getJwtVersion(token1), JwtUtil.getJwtVersion(token2));
     }
 
     @Test

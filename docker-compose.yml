@@ -85,7 +85,9 @@ services:
       - oj-net
 
   elasticsearch:
-    image: elasticsearch:8.11.0
+    build:
+      context: ./docker/elasticsearch
+    image: oj-elasticsearch:8.11.0
     container_name: oj-elasticsearch
     restart: unless-stopped
     environment:

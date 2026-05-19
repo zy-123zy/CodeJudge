@@ -97,8 +97,17 @@ const router = createRouter({
 // ISSUE-003: Navigation guard to enforce route-level auth requirements.
 // Pinia store is safe to call here — by the time beforeEach fires at navigation,
 // app.use(pinia) has already run in main.ts, so useUserStore() works correctly.
-router.beforeEach((to, _from, next) => {
+router.beforeEach(async (to, _from, next) => {
   const userStore = useUserStore();
+
+  // 刷新或直达受保护页面时，先用服务端返回的用户信息恢复角色，避免管理员被误判为普通用户
+  if (userStore.isLoggedIn && !userStore.userInfo.userId) {
+    try {
+      await userStore.fetchUserInfo();
+    } catch {
+      userStore.logout();
+    }
+  }
 
   if (to.meta.requireAuth && !userStore.isLoggedIn) {
     next({ path: '/login', query: { redirect: to.fullPath } });
@@ -106,6 +115,10 @@ router.beforeEach((to, _from, next) => {
   }
   if (to.meta.requireAdmin && !userStore.isAdmin) {
     next('/');
+    return;
+  }
+  if (userStore.isAdmin && !to.path.startsWith('/admin')) {
+    next('/admin/problems');
     return;
   }
   next();

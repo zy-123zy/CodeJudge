@@ -32,6 +32,14 @@ public interface ProblemListService {
 
     IPage<ProblemList> getUserFavorites(int page, int size, String userId);
 
+    /**
+     * 用户首次 AC 时检查其所属题单是否已全部完成，是则完成人数 +1（每人每题单仅计一次）
+     *
+     * @param userId          用户 ID
+     * @param problemListIds 题目所属的题单 ID 列表
+     */
+    void incrementCompleteIfAllSolved(String userId, List<String> problemListIds);
+
     Map<String, Object> getProgress(String listId, String userId);
 
     List<Map<String, Object>> getProblemListProblems(String listId, String userId);

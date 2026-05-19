@@ -144,16 +144,10 @@ public class LeaderboardServiceImpl implements LeaderboardService {
 
         // 计算击败百分比
         Long totalCount = redisTemplate.opsForZSet().zCard(key);
-        if (rank > 0 && totalCount != null && totalCount > 1) {
+        if (rank > 0 && totalCount != null) {
             // ZCOUNT score < myScore (从小到大)
-            Long lowerCount = redisTemplate.opsForZSet().count(key, Double.NEGATIVE_INFINITY,
-                    score != null ? score - 0.1 : 0);
-            if (lowerCount != null) {
-                double percentage = 100.0 * lowerCount / (totalCount - 1);
-                info.put("defeatPercent", Math.round(percentage * 10) / 10.0);
-            } else {
-                info.put("defeatPercent", 0.0);
-            }
+            double percentage = 100.0 * (totalCount - rank + 1) / totalCount;
+            info.put("defeatPercent", Math.round(percentage * 10) / 10.0);
         } else {
             info.put("defeatPercent", 0.0);
         }

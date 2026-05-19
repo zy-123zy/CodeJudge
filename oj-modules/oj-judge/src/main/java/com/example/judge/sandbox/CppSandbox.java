@@ -27,6 +27,11 @@ public class CppSandbox extends DockerSandbox {
     }
 
     @Override
+    protected boolean isExecutableArtifact(String fileName) {
+        return "main".equals(fileName);
+    }
+
+    @Override
     protected String getSourceFileName() {
         return SOURCE_FILE;
     }

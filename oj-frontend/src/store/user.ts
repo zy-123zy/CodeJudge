@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
+import { getUserInfo } from '@/api/user';
 
 interface UserInfo {
   userId: string;
@@ -8,6 +9,8 @@ interface UserInfo {
   avatarUrl: string;
   role: string;
   passCount: number;
+  school?: string;
+  bio?: string;
 }
 
 export const useUserStore = defineStore('user', () => {
@@ -19,6 +22,8 @@ export const useUserStore = defineStore('user', () => {
     avatarUrl: '',
     role: 'user',
     passCount: 0,
+    school: '',
+    bio: '',
   });
 
   const isLoggedIn = computed(() => !!token.value);
@@ -36,6 +41,20 @@ export const useUserStore = defineStore('user', () => {
   function login(newToken: string, info: UserInfo) {
     setToken(newToken);
     setUserInfo(info);
+  }
+
+  async function fetchUserInfo() {
+    const info = await getUserInfo();
+    setUserInfo({
+      userId: info.id,
+      username: info.username,
+      nickname: info.nickname || '',
+      avatarUrl: info.avatarUrl || '',
+      role: info.role || 'user',
+      passCount: info.passCount || 0,
+      school: info.school || '',
+      bio: info.bio || '',
+    });
   }
 
   function logout() {
@@ -59,6 +78,7 @@ export const useUserStore = defineStore('user', () => {
     setToken,
     setUserInfo,
     login,
+    fetchUserInfo,
     logout,
   };
 });

@@ -8,8 +8,8 @@
 # 作用：
 #   1) 检测 Docker 是否安装
 #   2) 让 dockerd 额外监听 127.0.0.1:2375（仅回环，配合 SSH 隧道使用，不暴露公网）
-#   3) 构建三个加固版判题镜像，tag 成 oj-judge 代码里写死的官方名：
-#        openjdk:17-slim / gcc:11 / python:3.10-slim
+#   3) 构建三个加固版判题镜像，tag 成 oj-judge 代码使用的 oj-judge-* 镜像名：
+#        oj-judge-java / oj-judge-cpp / oj-judge-python
 #   4) 自检并打印开发机侧连接提示
 #
 # 说明：本脚本幂等，可重复执行。仅在 systemd 管理 docker 的 Linux 上生效。
@@ -63,7 +63,7 @@ systemctl daemon-reload
 systemctl restart docker
 info "dockerd 已重启，现在监听 fd:// 与 127.0.0.1:2375"
 
-# ---------- 3. 构建加固版判题镜像（tag 成代码写死的官方名）----------
+# ---------- 3. 构建加固版判题镜像（tag 成代码使用的 oj-judge-* 镜像名）----------
 build_image() {
     local lang="$1" dockerfile="$2" target_tag="$3"
     if [ ! -f "${dockerfile}" ]; then
@@ -74,9 +74,9 @@ build_image() {
     info "${target_tag} 构建完成"
 }
 
-build_image java   "${DOCKER_DIR}/judge-java/Dockerfile"   "eclipse-temurin:17-jdk-slim"
-build_image cpp    "${DOCKER_DIR}/judge-cpp/Dockerfile"    "gcc:11"
-build_image python "${DOCKER_DIR}/judge-python/Dockerfile" "python:3.10-slim"
+build_image java   "${DOCKER_DIR}/judge-java/Dockerfile"   "oj-judge-java"
+build_image cpp    "${DOCKER_DIR}/judge-cpp/Dockerfile"    "oj-judge-cpp"
+build_image python "${DOCKER_DIR}/judge-python/Dockerfile" "oj-judge-python"
 
 # ---------- 4. 自检 ----------
 echo
@@ -102,7 +102,7 @@ fi
 
 # 4.3 三个判题镜像存在
 miss=0
-for img in openjdk:17-slim gcc:11 python:3.10-slim; do
+for img in oj-judge-java oj-judge-cpp oj-judge-python; do
     if docker image inspect "${img}" >/dev/null 2>&1; then
         info "镜像就绪：${img}"
     else

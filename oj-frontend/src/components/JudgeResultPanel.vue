@@ -92,6 +92,7 @@ const statusType = computed(() => {
   border-radius: var(--radius-md);
   padding: 20px;
   background: var(--color-bg-primary);
+  box-shadow: var(--shadow-sm);
   min-height: 60px;
 }
 
@@ -114,6 +115,9 @@ const statusType = computed(() => {
 
 .detail-item {
   text-align: center;
+  padding: 10px 8px;
+  background: var(--color-bg-secondary);
+  border-radius: var(--radius-sm);
 }
 
 .detail-label {
@@ -127,6 +131,8 @@ const statusType = computed(() => {
   font-size: var(--font-size-md);
   font-weight: 600;
   color: var(--color-text-primary);
+  font-family: var(--font-family-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .result-error {
@@ -141,5 +147,6 @@ const statusType = computed(() => {
   color: var(--color-danger);
   white-space: pre-wrap;
   word-break: break-all;
+  font-family: var(--font-family-mono);
 }
 </style>

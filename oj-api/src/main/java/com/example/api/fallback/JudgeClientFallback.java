@@ -36,8 +36,8 @@ public class JudgeClientFallback implements JudgeClient {
     }
 
     @Override
-    public Long countUserSubmissions(String userId) {
-        log.warn("JudgeClient.countUserSubmissions 降级, userId={}", userId);
+    public Long countUserSubmissions(String userId, String status) {
+        log.warn("JudgeClient.countUserSubmissions 降级, userId={}, status={}", userId, status);
         return 0L;
     }
 }

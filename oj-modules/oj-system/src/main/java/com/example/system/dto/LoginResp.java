@@ -29,6 +29,8 @@ public class LoginResp {
         private String username;
         private String nickname;
         private String avatarUrl;
+        private String school;
+        private String bio;
         private String role;
         private Integer passCount;
     }

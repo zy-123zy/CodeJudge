@@ -83,6 +83,21 @@ class ProblemServiceImplTest {
         verify(problemMapper).insert(any(Problem.class));
     }
 
+    @Test
+    void testCreateProblemWithTags() {
+        when(problemMapper.insert(any(Problem.class))).thenReturn(1);
+        when(problemTagMapper.deleteByProblemId("P001")).thenReturn(0);
+        when(tagMapper.selectBatchIds(Collections.singletonList("T001")))
+                .thenReturn(Collections.singletonList(Tag.builder().id("T001").name("Array").build()));
+
+        sampleProblem.setTagIds(Collections.singletonList("T001"));
+        Problem result = problemService.createProblem(sampleProblem);
+
+        assertNotNull(result);
+        verify(problemTagMapper).deleteByProblemId("P001");
+        verify(problemTagMapper).insert(any(ProblemTag.class));
+    }
+
     // ---- Update ----
 
     @Test
@@ -116,15 +131,14 @@ class ProblemServiceImplTest {
         when(problemMapper.selectById("P001")).thenReturn(sampleProblem);
         when(problemTagMapper.deleteByProblemId("P001")).thenReturn(2);
         when(testCaseMapper.deleteByProblemId("P001")).thenReturn(5);
-        when(problemMapper.updateById(any(Problem.class))).thenReturn(1);
+        when(problemMapper.softDeleteById("P001")).thenReturn(1);
 
         problemService.deleteProblem("P001");
 
         verify(problemTagMapper).deleteByProblemId("P001");
         verify(testCaseMapper).deleteByProblemId("P001");
-        ArgumentCaptor<Problem> captor = ArgumentCaptor.forClass(Problem.class);
-        verify(problemMapper).updateById(captor.capture());
-        assertEquals(1, captor.getValue().getIsDeleted());
+        verify(problemMapper).softDeleteById("P001");
+        verify(problemMapper, never()).updateById(any(Problem.class));
     }
 
     @Test

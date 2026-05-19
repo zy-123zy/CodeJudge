@@ -25,20 +25,23 @@
       </div>
 
       <!-- Self Rank -->
-      <div class="card self-rank-card" v-if="selfRank && userStore.isLoggedIn">
+      <div class="card self-rank-card" v-if="currentSelfRank && userStore.isLoggedIn">
         <h3 class="card-subtitle">我的排名</h3>
         <div class="self-rank-row">
-          <span class="self-rank-pos">{{ renderRankIcon(selfRank.rank) }} #{{ selfRank.rank }}</span>
+          <span class="self-rank-pos">
+            {{ currentSelfRank.rank > 0 ? renderRankIcon(currentSelfRank.rank) : '' }}
+            #{{ currentSelfRank.rank > 0 ? currentSelfRank.rank : '未上榜' }}
+          </span>
           <span class="self-rank-name">{{ userStore.userInfo.nickname }}</span>
-          <span class="self-rank-score">{{ selfRank.score || selfRank.passCount }} 分</span>
-          <span class="self-rank-pct">击败 {{ selfRank.beatPercent || 0 }}% 用户</span>
+          <span class="self-rank-score">{{ currentSelfRank.score || 0 }} 分</span>
+          <span class="self-rank-pct">击败 {{ currentSelfRank.defeatPercent || 0 }}% 用户</span>
         </div>
       </div>
     </div>
 </template>
 
 <script setup lang="ts">
-import { ref, h, onMounted } from 'vue';
+import { ref, h, computed, onMounted } from 'vue';
 import { NTabs, NTabPane, NDataTable, NAvatar, NEmpty, type DataTableColumn } from 'naive-ui';
 import { getAllLeaderboard, getPeriodLeaderboard, getSelfRank } from '@/api/leaderboard';
 import { useUserStore } from '@/store/user';
@@ -49,6 +52,11 @@ const activeTab = ref('all');
 const rankList = ref<any[]>([]);
 const selfRank = ref<any>(null);
 const loading = ref(false);
+
+const currentSelfRank = computed(() => {
+  if (!selfRank.value) return null;
+  return selfRank.value[activeTab.value] || null;
+});
 
 function renderRankIcon(rank: number) {
   if (rank === 1) return '🥇';
@@ -153,7 +161,9 @@ onMounted(() => {
   gap: 20px;
   padding: 12px 16px;
   background: var(--color-primary-light);
+  border: 1px solid var(--color-primary-light);
   border-radius: var(--radius-md);
+  font-variant-numeric: tabular-nums;
 }
 
 .self-rank-pos {

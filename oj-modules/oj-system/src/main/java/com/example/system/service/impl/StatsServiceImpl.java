@@ -3,6 +3,7 @@ package com.example.system.service.impl;
 import com.example.common.core.constant.RedisKey;
 import com.example.system.dto.UserStatsResp;
 import com.example.system.entity.User;
+import com.example.system.mapper.SubmissionMapper;
 import com.example.system.mapper.UserMapper;
 import com.example.system.service.StatsService;
 import org.slf4j.Logger;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -29,6 +31,9 @@ public class StatsServiceImpl implements StatsService {
 
     @Autowired
     private UserMapper userMapper;
+
+    @Autowired
+    private SubmissionMapper submissionMapper;
 
     @Autowired
     private RedisTemplate<String, Object> redisTemplate;
@@ -60,8 +65,8 @@ public class StatsServiceImpl implements StatsService {
         }
 
         // 3. 组装统计结果
-        int passCount = user.getPassCount() != null ? user.getPassCount() : 0;
-        int submitCount = user.getSubmitCount() != null ? user.getSubmitCount() : 0;
+        int passCount = submissionMapper.countDistinctAcceptedProblemsByUserId(userId);
+        long submitCount = submissionMapper.countByUserId(userId);
         double acRate = submitCount > 0 ? (double) passCount / submitCount * 100.0 : 0.0;
 
         // 难度分布（从用户表中获取，后续可扩展为独立查询）
@@ -69,10 +74,21 @@ public class StatsServiceImpl implements StatsService {
         difficultyDistribution.put("easy", 0);
         difficultyDistribution.put("medium", 0);
         difficultyDistribution.put("hard", 0);
+        List<Map<String, Object>> acceptedByDifficulty = submissionMapper.countAcceptedProblemsByDifficulty(userId);
+        if (acceptedByDifficulty != null) {
+            for (Map<String, Object> row : acceptedByDifficulty) {
+                String difficulty = row.get("difficulty") != null ? String.valueOf(row.get("difficulty")) : null;
+                Object countObj = row.get("cnt");
+                int count = countObj instanceof Number ? ((Number) countObj).intValue() : 0;
+                if (difficulty != null && difficultyDistribution.containsKey(difficulty)) {
+                    difficultyDistribution.put(difficulty, count);
+                }
+            }
+        }
 
         UserStatsResp stats = UserStatsResp.builder()
                 .passCount(passCount)
-                .submitCount(submitCount)
+                .submitCount((int) submitCount)
                 .acRate(Math.round(acRate * 10.0) / 10.0) // 保留 1 位小数
                 .difficultyDistribution(difficultyDistribution)
                 .build();
@@ -83,9 +99,9 @@ public class StatsServiceImpl implements StatsService {
         cacheMap.put("submitCount", String.valueOf(submitCount));
         cacheMap.put("acRate", String.valueOf(stats.getAcRate()));
         // 难度分布也存入 Hash
-        cacheMap.put("diffEasy", "0");
-        cacheMap.put("diffMedium", "0");
-        cacheMap.put("diffHard", "0");
+        cacheMap.put("diffEasy", String.valueOf(difficultyDistribution.getOrDefault("easy", 0)));
+        cacheMap.put("diffMedium", String.valueOf(difficultyDistribution.getOrDefault("medium", 0)));
+        cacheMap.put("diffHard", String.valueOf(difficultyDistribution.getOrDefault("hard", 0)));
 
         hashOps.putAll(cacheKey, cacheMap);
         redisTemplate.expire(cacheKey, STATS_CACHE_TTL);

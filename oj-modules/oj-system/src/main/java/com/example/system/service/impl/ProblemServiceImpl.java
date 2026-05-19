@@ -63,6 +63,7 @@ public class ProblemServiceImpl implements ProblemService {
     public Problem createProblem(Problem problem) {
         problem.setIsDeleted(Constants.NOT_DELETED);
         problemMapper.insert(problem);
+        replaceProblemTags(problem.getId(), problem.getTagIds());
         log.info("题目创建成功, id={}, title={}", problem.getId(), problem.getTitle());
         // 异步发送 ES 同步消息
         esSyncProducer.sendProblemCreate(problem.getId());
@@ -88,6 +89,9 @@ public class ProblemServiceImpl implements ProblemService {
         if (update.getIsPublic() != null) existing.setIsPublic(update.getIsPublic());
 
         problemMapper.updateById(existing);
+        if (update.getTagIds() != null) {
+            replaceProblemTags(id, update.getTagIds());
+        }
         log.info("题目更新成功, id={}", id);
         // 异步发送 ES 同步消息
         esSyncProducer.sendProblemUpdate(id);
@@ -105,12 +109,34 @@ public class ProblemServiceImpl implements ProblemService {
         problemTagMapper.deleteByProblemId(id);
         // 级联清理测试用例
         testCaseMapper.deleteByProblemId(id);
-        // 软删除题目本身（submission 历史记录保留）
-        existing.setIsDeleted(Constants.IS_DELETED);
-        problemMapper.updateById(existing);
+        // 显式软删除题目本身（submission 历史记录保留）
+        if (problemMapper.softDeleteById(id) == 0) {
+            throw new BusinessException(404, "题目不存在");
+        }
         log.info("题目软删除成功, id={}", id);
         // 异步发送 ES 同步消息（软删除 → ES 删除）
         esSyncProducer.sendProblemDelete(id);
+    }
+
+    /**
+     * 全量替换题目标签关联
+     */
+    private void replaceProblemTags(String problemId, List<String> tagIds) {
+        problemTagMapper.deleteByProblemId(problemId);
+        if (tagIds == null || tagIds.isEmpty()) {
+            return;
+        }
+        List<String> distinctTagIds = tagIds.stream().distinct().toList();
+        List<Tag> tags = tagMapper.selectBatchIds(distinctTagIds);
+        if (tags.size() != distinctTagIds.size()) {
+            throw new BusinessException(400, "部分标签不存在");
+        }
+        for (String tagId : distinctTagIds) {
+            problemTagMapper.insert(ProblemTag.builder()
+                    .problemId(problemId)
+                    .tagId(tagId)
+                    .build());
+        }
     }
 
     @Override
@@ -181,15 +207,17 @@ public class ProblemServiceImpl implements ProblemService {
 
     @Override
     @Transactional
-    public void incrementPassCount(String problemId, String userId, String submissionId) {
+    public boolean incrementPassCount(String problemId, String userId, String submissionId) {
         // 条件原子自增：仅当用户此前无其他 AC 记录时才 +1，消除 TOCTOU 竞态
         int affected = problemMapper.updatePassCountIfFirstAc(problemId, userId, submissionId);
         if (affected > 0) {
             // 首次 AC，同步原子自增用户通过数
             userMapper.incrementPassCount(userId);
             log.info("题目首次通过, problemId={}, userId={}", problemId, userId);
+            return true;
         } else {
             log.debug("题目非首次通过, problemId={}, userId={}", problemId, userId);
+            return false;
         }
     }
 }

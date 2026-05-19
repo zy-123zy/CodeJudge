@@ -10,6 +10,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.amqp.core.MessagePostProcessor;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
@@ -41,14 +42,18 @@ class SubmitControllerTest {
 
     @BeforeEach
     void setUp() {
-        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        lenient().when(redisTemplate.opsForValue()).thenReturn(valueOperations);
     }
 
     @Test
     void testSubmitSuccess() {
         when(valueOperations.setIfAbsent(eq("rate-limit:submit:USER_001"), eq("1"), any(Duration.class)))
                 .thenReturn(true);
-        when(submissionMapper.insert(any(Submission.class))).thenReturn(1);
+        doAnswer(invocation -> {
+            Submission submission = invocation.getArgument(0);
+            submission.setId("SUB_001");
+            return 1;
+        }).when(submissionMapper).insert(any(Submission.class));
 
         Map<String, Object> body = Map.of(
                 "problemId", "PROB_001",
@@ -70,7 +75,8 @@ class SubmitControllerTest {
         assertEquals("java", saved.getLanguage());
         assertEquals("pending", saved.getStatus());
 
-        verify(rabbitTemplate).convertAndSend(eq("oj.exchange"), eq("judge.submit"), anyMap(), any());
+        verify(rabbitTemplate).convertAndSend(eq("oj.exchange"), eq("judge.submit"),
+                anyMap(), any(MessagePostProcessor.class));
     }
 
     @Test

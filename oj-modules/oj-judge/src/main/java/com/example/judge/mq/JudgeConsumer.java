@@ -1,9 +1,6 @@
 package com.example.judge.mq;
 
 import com.example.common.core.constant.MqExchange;
-import com.example.common.core.constant.RedisKey;
-import com.example.common.core.utils.WeekMonthUtils;
-import com.example.judge.mapper.SubmissionMapper;
 import com.example.judge.service.JudgeService;
 import com.example.judge.ws.JudgeWebSocketHandler;
 import com.rabbitmq.client.Channel;
@@ -13,11 +10,10 @@ import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -39,12 +35,6 @@ public class JudgeConsumer {
 
     @Autowired
     private RabbitTemplate rabbitTemplate;
-
-    @Autowired
-    private RedisTemplate<String, Object> redisTemplate;
-
-    @Autowired
-    private SubmissionMapper submissionMapper;
 
     @Autowired(required = false)
     private JudgeWebSocketHandler judgeWebSocketHandler;
@@ -71,7 +61,7 @@ public class JudgeConsumer {
             log.info("判题完成, submissionId={}, status={}",
                     submissionId, result.get("status"));
 
-            // 先完成榜单/WS推送/MQ通知等后续操作，成功后再 ACK
+            // 先完成 WS 推送 / MQ 通知等后续操作，成功后再 ACK
             // 若 onJudgeComplete 中任一子步骤抛出异常，消息可重试
             onJudgeComplete(submissionId, problemId, language, userId, result);
 
@@ -128,23 +118,8 @@ public class JudgeConsumer {
      * @param userId       用户 ID
      * @param result       判题结果
      */
-    @SuppressWarnings("unchecked")
     protected void onJudgeComplete(String submissionId, String problemId,
                                     String language, String userId, Map<String, Object> result) {
-        String status = (String) result.get("status");
-
-        // T007-02: AC 触发排行榜更新
-        if ("accepted".equals(status)) {
-            // 检查是否首次通过（排除当前提交）
-            int existingAcCount = submissionMapper.countAcceptedExcludingSelf(
-                    userId, problemId, submissionId);
-
-            if (existingAcCount == 0) {
-                // 首次 AC：更新排行榜
-                updateLeaderboardOnFirstAc(userId, problemId, result);
-            }
-        }
-
         // T008-04: WebSocket 推送判题结果
         if (judgeWebSocketHandler != null) {
             try {
@@ -157,47 +132,12 @@ public class JudgeConsumer {
 
         // T008-04: 发送 MQ 结果通知
         try {
+            Map<String, Object> notifyMsg = new LinkedHashMap<>(result);
+            notifyMsg.put("userId", userId);
             rabbitTemplate.convertAndSend(MqExchange.TOPIC_EXCHANGE,
-                    MqExchange.ROUTING_JUDGE_RESULT_NOTIFY, result);
+                    MqExchange.ROUTING_JUDGE_RESULT_NOTIFY, notifyMsg);
         } catch (Exception e) {
             log.error("MQ 结果通知发送失败, submissionId={}", submissionId, e);
-        }
-    }
-
-    /**
-     * 首次 AC 时更新 Redis 排行榜（T007-02）
-     */
-    private void updateLeaderboardOnFirstAc(String userId, String problemId,
-                                             Map<String, Object> result) {
-        try {
-            // 全站榜 ZINCRBY leaderboard:all 1 userId
-            redisTemplate.opsForZSet().incrementScore(RedisKey.LEADERBOARD_ALL, userId, 1);
-            log.info("排行榜更新: 全站榜 +1, userId={}, problemId={}", userId, problemId);
-
-            // 周榜 ZINCRBY leaderboard:week:{weekId} 1 userId
-            int weekId = WeekMonthUtils.computeWeekId();
-            String weekKey = RedisKey.LEADERBOARD_WEEK + weekId;
-            redisTemplate.opsForZSet().incrementScore(weekKey, userId, 1);
-            log.info("排行榜更新: 周榜 +1, userId={}, weekId={}", userId, weekId);
-
-            // 月榜 ZINCRBY leaderboard:month:{monthId} 1 userId
-            int monthId = WeekMonthUtils.computeMonthId();
-            String monthKey = RedisKey.LEADERBOARD_MONTH + monthId;
-            redisTemplate.opsForZSet().incrementScore(monthKey, userId, 1);
-            log.info("排行榜更新: 月榜 +1, userId={}, monthId={}", userId, monthId);
-
-            // 题单榜：若题目属于题单，ZINCRBY leaderboard:problem-list:{listId} 1 userId
-            Object listIdsObj = result.get("problemListIds");
-            if (listIdsObj instanceof List) {
-                List<String> problemListIds = (List<String>) listIdsObj;
-                for (String listId : problemListIds) {
-                    String listKey = RedisKey.LEADERBOARD_PROBLEM_LIST + listId;
-                    redisTemplate.opsForZSet().incrementScore(listKey, userId, 1);
-                    log.info("排行榜更新: 题单榜 +1, userId={}, listId={}", userId, listId);
-                }
-            }
-        } catch (Exception e) {
-            log.error("排行榜更新失败, userId={}, problemId={}", userId, problemId, e);
         }
     }
 

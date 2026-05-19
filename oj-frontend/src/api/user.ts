@@ -18,6 +18,8 @@ interface UserInfo {
   avatarUrl: string;
   role: string;
   passCount: number;
+  school?: string;
+  bio?: string;
 }
 
 interface LoginResp {

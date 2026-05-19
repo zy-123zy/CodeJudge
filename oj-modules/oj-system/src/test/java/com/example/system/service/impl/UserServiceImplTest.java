@@ -115,6 +115,8 @@ class UserServiceImplTest {
 
         when(judgeClient.listUserSubmissions("USER_001", null, 1, 20))
                 .thenReturn(Arrays.asList(sub1, sub2));
+        when(judgeClient.countUserSubmissions("USER_001", null))
+                .thenReturn(2L);
 
         Page<SubmissionDTO> page = userService.getUserSubmissions("USER_001", null, 1, 20);
 
@@ -122,13 +124,13 @@ class UserServiceImplTest {
         assertEquals(2, page.getRecords().size());
         assertEquals("SUB_001", page.getRecords().get(0).getId());
         assertEquals("AC", page.getRecords().get(0).getStatus());
-        // 尾页：total = 2（精确）
+        // total 来自真实 count 接口
         assertEquals(2, page.getTotal());
     }
 
     @Test
     void testGetUserSubmissions_fullPage() {
-        // 返回条数 == pageSize = 非尾页，total 设为至少 pageNum*pageSize+1
+        // 非尾页：total 来自真实 count 接口
         List<SubmissionDTO> fullPage = new ArrayList<>();
         for (int i = 0; i < 20; i++) {
             fullPage.add(SubmissionDTO.builder().id("SUB_" + i).userId("USER_001").build());
@@ -136,12 +138,13 @@ class UserServiceImplTest {
 
         when(judgeClient.listUserSubmissions("USER_001", null, 1, 20))
                 .thenReturn(fullPage);
+        when(judgeClient.countUserSubmissions("USER_001", null))
+                .thenReturn(21L);
 
         Page<SubmissionDTO> page = userService.getUserSubmissions("USER_001", null, 1, 20);
 
         assertNotNull(page);
         assertEquals(20, page.getRecords().size());
-        // 非尾页：total = 1*20+1 = 21（至少这么多）
         assertEquals(21, page.getTotal());
     }
 
@@ -149,6 +152,8 @@ class UserServiceImplTest {
     void testGetUserSubmissions_empty() {
         when(judgeClient.listUserSubmissions("USER_001", null, 1, 20))
                 .thenReturn(Collections.emptyList());
+        when(judgeClient.countUserSubmissions("USER_001", null))
+                .thenReturn(0L);
 
         Page<SubmissionDTO> page = userService.getUserSubmissions("USER_001", null, 1, 20);
 
@@ -179,12 +184,31 @@ class UserServiceImplTest {
 
         when(judgeClient.listUserSubmissions("USER_001", null, 3, 10))
                 .thenReturn(partialPage);
+        when(judgeClient.countUserSubmissions("USER_001", null))
+                .thenReturn(25L);
 
         Page<SubmissionDTO> page = userService.getUserSubmissions("USER_001", null, 3, 10);
 
         assertNotNull(page);
         assertEquals(5, page.getRecords().size());
-        // total = (3-1)*10 + 5 = 25
+        // total 来自真实 count 接口
         assertEquals(25, page.getTotal());
+    }
+
+    @Test
+    void testGetUserSubmissions_statusFilteredTotal() {
+        List<SubmissionDTO> accepted = List.of(
+                SubmissionDTO.builder().id("SUB_001").userId("USER_001").status("accepted").build());
+
+        when(judgeClient.listUserSubmissions("USER_001", "accepted", 1, 20))
+                .thenReturn(accepted);
+        when(judgeClient.countUserSubmissions("USER_001", "accepted"))
+                .thenReturn(1L);
+
+        Page<SubmissionDTO> page = userService.getUserSubmissions("USER_001", "accepted", 1, 20);
+
+        assertEquals(1, page.getRecords().size());
+        assertEquals(1, page.getTotal());
+        verify(judgeClient).countUserSubmissions("USER_001", "accepted");
     }
 }
