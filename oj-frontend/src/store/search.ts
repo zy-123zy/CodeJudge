@@ -1,7 +1,10 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 
+export type SearchMode = 'problem' | 'problem-list';
+
 export const useSearchStore = defineStore('search', () => {
   const keyword = ref('');
-  return { keyword };
+  const mode = ref<SearchMode>('problem');
+  return { keyword, mode };
 });

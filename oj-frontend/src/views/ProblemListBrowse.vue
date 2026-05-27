@@ -1,6 +1,34 @@
 <template>
   <div class="plb-page">
-      <h1 class="page-title page-header">题单列表</h1>
+      <h1 class="page-title page-header">{{ pageTitle }}</h1>
+      <p v-if="keyword" class="plb-result-info">“{{ keyword }}” 相关题单 {{ total }} 个</p>
+
+      <!-- 题单搜索 -->
+      <div class="plb-search">
+        <n-input
+          v-model:value="searchStore.keyword"
+          :placeholder="searchPlaceholder"
+          clearable
+          size="small"
+          @keydown.enter="handleSearch"
+          @clear="handleSearchClear"
+        >
+          <template #prefix>
+            <n-icon><SearchOutline /></n-icon>
+          </template>
+        </n-input>
+        <n-button
+          quaternary
+          circle
+          size="small"
+          aria-label="搜索"
+          title="搜索"
+          :loading="searching"
+          @click="handleSearch"
+        >
+          <n-icon><SearchOutline /></n-icon>
+        </n-button>
+      </div>
 
       <!-- Category Tabs -->
       <div class="plb-tabs">
@@ -42,7 +70,7 @@
           </div>
         </div>
       </div>
-      <n-empty v-else description="暂无题单" />
+      <n-empty v-else :description="emptyText" />
 
       <!-- Pagination -->
       <div class="plb-pagination" v-if="total > 0">
@@ -57,19 +85,41 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
-import { NTabs, NTabPane, NTag, NButton, NPagination, NEmpty, useMessage } from 'naive-ui';
+import { ref, computed, onMounted, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { NTabs, NTabPane, NTag, NButton, NInput, NIcon, NPagination, NEmpty, useMessage } from 'naive-ui';
+import { SearchOutline } from '@vicons/ionicons5';
 import { get, post, del } from '@/utils/request';
+import { searchProblemLists } from '@/api/search';
+import { useGlobalSearch } from '@/composables/useGlobalSearch';
 import { useUserStore } from '@/store/user';
+import { useSearchStore } from '@/store/search';
 
 const message = useMessage();
 const userStore = useUserStore();
+const route = useRoute();
+const router = useRouter();
+const searchStore = useSearchStore();
+const { search: globalSearch, searching } = useGlobalSearch();
 
 const activeType = ref('');
 const problemLists = ref<any[]>([]);
 const total = ref(0);
 const currentPage = ref(1);
 const pageSize = 12;
+
+const keyword = computed(() => {
+  const kw = route.query.keyword;
+  return typeof kw === 'string' ? kw.trim() : '';
+});
+
+const pageTitle = computed(() => (keyword.value ? '题单搜索结果' : '题单列表'));
+
+const searchPlaceholder = computed(() => '搜索题单...');
+
+const emptyText = computed(() =>
+  keyword.value ? `未找到与“${keyword.value}”相关的题单` : '暂无题单',
+);
 
 function typeTagColor(type: string) {
   const map: Record<string, 'info' | 'success' | 'warning' | 'error'> = {
@@ -87,17 +137,29 @@ function typeLabel(type: string) {
 
 async function loadProblemLists() {
   try {
-    const res = await get<any>('/problem-list', {
-      params: {
-        page: currentPage.value,
-        size: pageSize,
+    if (keyword.value) {
+      const res = await searchProblemLists({
+        keyword: keyword.value,
         type: activeType.value || undefined,
-      },
-    });
-    problemLists.value = res?.records || [];
-    total.value = res?.total || 0;
+        pageNum: currentPage.value,
+        pageSize,
+      });
+      problemLists.value = res?.list || [];
+      total.value = res?.total || 0;
+    } else {
+      const res = await get<any>('/problem-list', {
+        params: {
+          page: currentPage.value,
+          size: pageSize,
+          type: activeType.value || undefined,
+        },
+      });
+      problemLists.value = res?.records || [];
+      total.value = res?.total || 0;
+    }
   } catch {
     problemLists.value = [];
+    total.value = 0;
   }
 }
 
@@ -110,6 +172,18 @@ function handleTypeChange(type: string) {
 function handlePageChange(page: number) {
   currentPage.value = page;
   loadProblemLists();
+}
+
+function handleSearch() {
+  searchStore.mode = 'problem-list';
+  globalSearch(searchStore.keyword);
+}
+
+function handleSearchClear() {
+  searchStore.keyword = '';
+  if (route.query.keyword) {
+    router.push('/problem-lists');
+  }
 }
 
 async function toggleFavorite(item: any) {
@@ -131,11 +205,37 @@ async function toggleFavorite(item: any) {
 }
 
 onMounted(() => {
+  searchStore.mode = 'problem-list';
+  searchStore.keyword = keyword.value;
+  loadProblemLists();
+});
+
+watch(keyword, () => {
+  searchStore.keyword = keyword.value;
+  currentPage.value = 1;
   loadProblemLists();
 });
 </script>
 
 <style scoped>
+.plb-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 480px;
+  margin-bottom: 16px;
+}
+
+.plb-search .n-input {
+  flex: 1;
+}
+
+.plb-result-info {
+  margin: -8px 0 16px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
 .plb-tabs {
   margin-bottom: 20px;
 }

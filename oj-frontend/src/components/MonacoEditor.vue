@@ -1,6 +1,6 @@
 <template>
   <div class="monaco-editor">
-    <div ref="editorContainer" class="editor-container"></div>
+    <div ref="editorContainer" class="editor-container" :style="{ height }"></div>
   </div>
 </template>
 
@@ -28,7 +28,10 @@ const props = defineProps<{
   modelValue: string;
   language?: string;
   readonly?: boolean;
+  height?: string;
 }>();
+
+const { height = '400px' } = props;
 
 const emit = defineEmits<{
   'update:modelValue': [value: string];

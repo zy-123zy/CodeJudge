@@ -140,10 +140,7 @@ function debouncedLoad() {
 }
 
 onMounted(() => {
-  const kw = route.query.keyword as string;
-  if (kw) {
-    searchKeyword.value = kw;
-  }
+  searchKeyword.value = typeof route.query.keyword === 'string' ? route.query.keyword : '';
   loadProblems();
 });
 

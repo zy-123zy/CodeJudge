@@ -7,9 +7,13 @@
           <span class="logo-text">H-OJ</span>
         </router-link>
         <div v-if="!userStore.isAdmin" class="header-search">
+          <n-radio-group v-model:value="searchStore.mode" size="small" class="search-mode">
+            <n-radio-button value="problem">题目</n-radio-button>
+            <n-radio-button value="problem-list">题单</n-radio-button>
+          </n-radio-group>
           <n-input
             v-model:value="searchStore.keyword"
-            placeholder="搜索题目..."
+            :placeholder="searchPlaceholder"
             clearable
             size="small"
             @keydown.enter="handleSearch"
@@ -19,6 +23,17 @@
               <n-icon><SearchOutline /></n-icon>
             </template>
           </n-input>
+          <n-button
+            quaternary
+            circle
+            size="small"
+            aria-label="搜索"
+            title="搜索"
+            :loading="searching"
+            @click="handleSearch"
+          >
+            <n-icon><SearchOutline /></n-icon>
+          </n-button>
         </div>
       </div>
       <div class="header-right">
@@ -69,12 +84,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, h, onMounted } from 'vue';
+import { ref, computed, h, onMounted, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import {
   NInput,
   NIcon,
   NButton,
+  NRadioGroup,
+  NRadioButton,
   NAvatar,
   NDropdown,
   NMenu,
@@ -84,6 +101,7 @@ import {
 import { SearchOutline } from '@vicons/ionicons5';
 import { useUserStore } from '@/store/user';
 import { useSearchStore } from '@/store/search';
+import { useGlobalSearch } from '@/composables/useGlobalSearch';
 import { logout as logoutApi } from '@/api/user';
 
 const router = useRouter();
@@ -91,6 +109,25 @@ const route = useRoute();
 const userStore = useUserStore();
 
 const searchStore = useSearchStore();
+const { search: globalSearch, searching } = useGlobalSearch();
+
+const searchPlaceholder = computed(() =>
+  searchStore.mode === 'problem-list' ? '搜索题单...' : '搜索题目...',
+);
+
+const problemContextPaths = ['/problems', '/search', '/problem/', '/problem-lists', '/problem-list/'];
+
+// 离开题目/题单/搜索相关页面（包括进入详情页）时清空搜索栏
+watch(
+  () => route.path,
+  (toPath, fromPath) => {
+    const isProblemContext = (path: string) =>
+      problemContextPaths.some((prefix) => path.startsWith(prefix));
+    if (isProblemContext(fromPath) && fromPath !== toPath) {
+      searchStore.keyword = '';
+    }
+  },
+);
 
 const showSidebar = computed(() => {
   const noSidebarRoutes = ['/login', '/register'];
@@ -158,16 +195,15 @@ function handleUserMenu(key: string) {
 }
 
 function handleSearch() {
-  const keyword = searchStore.keyword.trim();
-  if (keyword) {
-    router.push({ path: '/problems', query: { keyword } });
-  }
+  globalSearch(searchStore.keyword);
 }
 
 function handleSearchClear() {
   searchStore.keyword = '';
   if (route.path === '/problems' || route.path === '/search') {
     router.push('/problems');
+  } else if (route.path === '/problem-lists') {
+    router.push('/problem-lists');
   }
 }
 
@@ -223,7 +259,18 @@ onMounted(async () => {
 }
 
 .header-search {
-  width: 240px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 420px;
+}
+
+.search-mode {
+  flex-shrink: 0;
+}
+
+.header-search .n-input {
+  flex: 1;
 }
 
 .header-right {

@@ -48,6 +48,7 @@
         <n-data-table
           :columns="problemColumns"
           :data="problems"
+          :row-key="problemRowKey"
           :bordered="false"
           :single-line="false"
           v-if="problems.length > 0"
@@ -87,6 +88,10 @@ const isCompleted = computed(() => !!progress.value
   && progress.value.totalCount > 0
   && progress.value.passedCount >= progress.value.totalCount);
 
+function problemRowKey(row: any) {
+  return row.problemId || row.id || row.title;
+}
+
 function typeColor(type: string) {
   const map: Record<string, 'info' | 'success' | 'warning' | 'error'> = {
     topic: 'info', interview: 'warning', sprint: 'success', daily: 'error',
@@ -102,6 +107,10 @@ function typeLabel(type: string) {
 }
 
 const problemColumns: DataTableColumn[] = [
+  {
+    type: 'expand',
+    renderExpand: renderProblemExpand,
+  },
   {
     title: '状态',
     key: 'hasSolved',
@@ -124,7 +133,59 @@ const problemColumns: DataTableColumn[] = [
       }, row.title || row.problemId);
     },
   },
+  {
+    title: '难度',
+    key: 'difficulty',
+    width: 80,
+    render(row: any) {
+      const labels: Record<string, string> = { easy: '简单', medium: '中等', hard: '困难' };
+      const types: Record<string, 'success' | 'warning' | 'error'> = { easy: 'success', medium: 'warning', hard: 'error' };
+      return h(NTag, { bordered: false, size: 'small', type: types[row.difficulty] || 'default' },
+        { default: () => labels[row.difficulty] || row.difficulty || '-' });
+    },
+  },
+  {
+    title: '通过率',
+    key: 'passRate',
+    width: 90,
+    render: renderPassRate,
+  },
+  {
+    title: '提交数',
+    key: 'submitCount',
+    width: 80,
+  },
 ];
+
+function renderPassRate(row: any) {
+  const rate = row.passRate != null
+    ? row.passRate
+    : row.submitCount > 0
+      ? ((row.passCount / row.submitCount) * 100).toFixed(1)
+      : 0;
+  return `${rate}%`;
+}
+
+function renderProblemExpand(row: any) {
+  const children: any[] = [];
+
+  if (row.description) {
+    children.push(h('div', { class: 'pd-expand-section' }, [
+      h('span', { class: 'pd-expand-label' }, '题目描述'),
+      h('p', { class: 'pd-expand-text' }, row.description),
+    ]));
+  }
+
+  if (row.tags && row.tags.length > 0) {
+    children.push(h('div', { class: 'pd-expand-tags' }, (row.tags as any[]).map((tag: any) =>
+      h(NTag, { bordered: false, size: 'tiny', type: 'info' }, { default: () => tag.name }))));
+  }
+
+  if (children.length === 0) {
+    return h('div', { class: 'pd-problem-expand' }, '暂无详细信息');
+  }
+  return h('div', { class: 'pd-problem-expand' }, children);
+}
 
 async function toggleFavorite() {
   if (!userStore.isLoggedIn) {
@@ -281,6 +342,37 @@ onUnmounted(() => {
   font-size: var(--font-size-md);
   font-weight: 600;
   margin-bottom: 12px;
+}
+
+.pd-problem-expand {
+  padding: 8px 12px;
+}
+
+.pd-expand-section {
+  margin-bottom: 12px;
+}
+
+.pd-expand-label {
+  display: block;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin-bottom: 4px;
+}
+
+.pd-expand-text {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0;
+}
+
+.pd-expand-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .pld-loading {

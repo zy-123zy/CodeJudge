@@ -5,17 +5,35 @@
         <div class="pd-left">
           <div class="pd-header">
             <h1 class="pd-title">{{ problem.title }}</h1>
-            <div class="pd-meta">
+            <div class="pd-tags">
               <n-tag :bordered="false" :type="difficultyType" size="small">{{ difficultyLabel }}</n-tag>
-              <span class="pd-limits">时间限制: {{ problem.timeLimit }}ms | 内存限制: {{ problem.memoryLimit }}KB</span>
-              <span class="pd-pass-rate">
-                通过率: {{ problem.submitCount > 0 ? ((problem.passCount / problem.submitCount) * 100).toFixed(1) : 0 }}%
-              </span>
+              <template v-if="problem.tags && problem.tags.length > 0">
+                <n-tag v-for="tag in problem.tags" :key="tag.id" size="tiny" :bordered="false" type="info">
+                  {{ tag.name }}
+                </n-tag>
+              </template>
             </div>
-            <div class="pd-tags" v-if="problem.tags && problem.tags.length > 0">
-              <n-tag v-for="tag in problem.tags" :key="tag.id" size="tiny" :bordered="false" type="info">
-                {{ tag.name }}
-              </n-tag>
+            <div class="pd-stats">
+              <div class="pd-stat">
+                <span class="pd-stat-label">通过率</span>
+                <span class="pd-stat-value">{{ passRate }}%</span>
+              </div>
+              <div class="pd-stat">
+                <span class="pd-stat-label">通过数</span>
+                <span class="pd-stat-value">{{ problem.passCount || 0 }}</span>
+              </div>
+              <div class="pd-stat">
+                <span class="pd-stat-label">提交数</span>
+                <span class="pd-stat-value">{{ problem.submitCount || 0 }}</span>
+              </div>
+              <div class="pd-stat">
+                <span class="pd-stat-label">时间限制</span>
+                <span class="pd-stat-value">{{ problem.timeLimit }} ms</span>
+              </div>
+              <div class="pd-stat">
+                <span class="pd-stat-label">内存限制</span>
+                <span class="pd-stat-value">{{ memoryLimitLabel }}</span>
+              </div>
             </div>
           </div>
 
@@ -34,6 +52,17 @@
               <div v-html="renderMarkdown(problem.hint)"></div>
             </div>
           </div>
+
+          <div v-if="recentSubmissions.length > 0" class="pd-submissions card">
+            <h2 class="pd-sub-title">最近提交</h2>
+            <n-data-table
+              :columns="submissionColumns"
+              :data="recentSubmissions"
+              :bordered="false"
+              :single-line="false"
+              size="small"
+            />
+          </div>
         </div>
 
         <!-- Right: Code Editor + Submit -->
@@ -50,7 +79,7 @@
                 提交代码
               </n-button>
             </div>
-            <MonacoEditor v-model="code" :language="language" />
+            <MonacoEditor v-model="code" :language="language" height="640px" />
           </div>
 
           <!-- Judge Result Panel -->
@@ -65,9 +94,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, h, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute } from 'vue-router';
-import { NTag, NSelect, NButton, NSpin, useMessage } from 'naive-ui';
+import { NTag, NSelect, NButton, NSpin, NDataTable, useMessage, type DataTableColumn } from 'naive-ui';
 import MarkdownIt from 'markdown-it';
 import DOMPurify from 'dompurify';
 import MonacoEditor from '@/components/MonacoEditor.vue';
@@ -105,6 +134,80 @@ const difficultyLabel = computed(() => {
   const map: Record<string, string> = { easy: '简单', medium: '中等', hard: '困难' };
   return map[problem.value?.difficulty] || problem.value?.difficulty || '';
 });
+
+const passRate = computed(() => {
+  const p = problem.value;
+  if (!p || !p.submitCount) return '0';
+  return ((p.passCount / p.submitCount) * 100).toFixed(1);
+});
+
+const memoryLimitLabel = computed(() => {
+  const ml = problem.value?.memoryLimit;
+  if (!ml) return '-';
+  return ml >= 1024 ? `${(ml / 1024).toFixed(0)} MB` : `${ml} KB`;
+});
+
+const recentSubmissions = computed(() => problem.value?.recentSubmissions || []);
+
+const submissionColumns: DataTableColumn[] = [
+  {
+    title: '状态',
+    key: 'status',
+    width: 110,
+    render(row: any) {
+      return h(NTag, {
+        bordered: false,
+        size: 'small',
+        type: submissionStatusType(row.status),
+      }, { default: () => submissionStatusLabel(row.status) });
+    },
+  },
+  {
+    title: '耗时',
+    key: 'timeUsed',
+    width: 90,
+    render(row: any) {
+      return row.timeUsed != null ? `${row.timeUsed} ms` : '-';
+    },
+  },
+  {
+    title: '提交时间',
+    key: 'createTime',
+    render(row: any) {
+      return (row.createTime || '').replace('T', ' ').slice(0, 16);
+    },
+  },
+];
+
+function submissionStatusLabel(status: string) {
+  const map: Record<string, string> = {
+    pending: '等待判题',
+    running: '判题中',
+    accepted: '通过',
+    wa: '答案错误',
+    tle: '运行超时',
+    mle: '内存超限',
+    re: '运行错误',
+    ce: '编译错误',
+    error: '系统错误',
+  };
+  return map[status] || status;
+}
+
+function submissionStatusType(status: string): 'success' | 'warning' | 'error' | 'info' | 'default' {
+  const map: Record<string, 'success' | 'warning' | 'error' | 'info' | 'default'> = {
+    pending: 'info',
+    running: 'info',
+    accepted: 'success',
+    wa: 'error',
+    tle: 'warning',
+    mle: 'warning',
+    re: 'error',
+    ce: 'warning',
+    error: 'error',
+  };
+  return map[status] || 'default';
+}
 
 const renderedDescription = computed(() => {
   return renderMarkdown(problem.value?.description || '');
@@ -218,7 +321,7 @@ onBeforeUnmount(() => {
 }
 
 .pd-right {
-  width: 480px;
+  width: 760px;
   flex-shrink: 0;
   position: sticky;
   top: 0;
@@ -239,29 +342,39 @@ onBeforeUnmount(() => {
   margin-bottom: 10px;
 }
 
-.pd-meta {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
-}
-
-.pd-limits {
-  font-size: var(--font-size-sm);
-  color: var(--color-text-secondary);
-}
-
-.pd-pass-rate {
-  font-size: var(--font-size-sm);
-  color: var(--color-text-secondary);
-}
-
 .pd-tags {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
+}
+
+.pd-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.pd-stat {
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+}
+
+.pd-stat-label {
+  display: block;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  margin-bottom: 4px;
+}
+
+.pd-stat-value {
+  font-size: var(--font-size-md);
+  font-weight: 650;
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .editor-card {
@@ -281,8 +394,19 @@ onBeforeUnmount(() => {
 }
 
 .pd-content {
-  font-size: var(--font-size-base);
+  font-size: 15px;
   line-height: 1.7;
+}
+
+.pd-submissions {
+  margin-top: 24px;
+  padding: 18px;
+}
+
+.pd-sub-title {
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  margin-bottom: 12px;
 }
 
 .pd-content :deep(h2) {

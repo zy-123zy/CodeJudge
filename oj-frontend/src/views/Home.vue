@@ -5,10 +5,14 @@
         <h1 class="hero-title">H-OJ 在线判题平台</h1>
         <p class="hero-desc">提升编程能力，挑战算法极限</p>
         <div class="hero-search">
+          <n-radio-group v-model:value="searchStore.mode" size="large" class="search-mode">
+            <n-radio-button value="problem">题目</n-radio-button>
+            <n-radio-button value="problem-list">题单</n-radio-button>
+          </n-radio-group>
           <n-input
             v-model:value="searchKeyword"
             size="large"
-            placeholder="搜索题目、题单..."
+            :placeholder="searchPlaceholder"
             clearable
             @keydown.enter="goSearch"
           >
@@ -16,7 +20,7 @@
               <n-icon :size="20"><SearchOutline /></n-icon>
             </template>
           </n-input>
-          <n-button type="primary" size="large" @click="goSearch">搜索</n-button>
+          <n-button type="primary" size="large" :loading="searching" @click="goSearch">搜索</n-button>
         </div>
       </section>
 
@@ -84,14 +88,22 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, h } from 'vue';
+import { ref, computed, onMounted, h } from 'vue';
 import { useRouter } from 'vue-router';
-import { NInput, NIcon, NButton, NTag, NDataTable, NEmpty, type DataTableColumn } from 'naive-ui';
+import { NInput, NIcon, NButton, NRadioGroup, NRadioButton, NTag, NDataTable, NEmpty, type DataTableColumn } from 'naive-ui';
 import { SearchOutline } from '@vicons/ionicons5';
 import { get } from '@/utils/request';
+import { useGlobalSearch } from '@/composables/useGlobalSearch';
+import { useSearchStore } from '@/store/search';
 
 const router = useRouter();
+const searchStore = useSearchStore();
+const { search: globalSearch, searching } = useGlobalSearch();
 const searchKeyword = ref('');
+
+const searchPlaceholder = computed(() =>
+  searchStore.mode === 'problem-list' ? '搜索题单...' : '搜索题目...',
+);
 
 const hotProblemLists = ref<any[]>([]);
 const hotProblems = ref<any[]>([]);
@@ -157,10 +169,7 @@ const rankColumns: DataTableColumn[] = [
 ];
 
 function goSearch() {
-  const kw = searchKeyword.value.trim();
-  if (kw) {
-    router.push({ path: '/problems', query: { keyword: kw } });
-  }
+  globalSearch(searchKeyword.value);
 }
 
 onMounted(async () => {
@@ -208,8 +217,12 @@ onMounted(async () => {
 .hero-search {
   display: flex;
   gap: 12px;
-  max-width: 680px;
+  max-width: 760px;
   margin: 0;
+}
+
+.search-mode {
+  flex-shrink: 0;
 }
 
 .hero-search .n-input {

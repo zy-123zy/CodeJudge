@@ -10,11 +10,15 @@ import com.example.system.entity.Problem;
 import com.example.system.entity.ProblemList;
 import com.example.system.entity.ProblemListFavorite;
 import com.example.system.entity.ProblemListItem;
+import com.example.system.entity.ProblemTag;
+import com.example.system.entity.Tag;
 import com.example.system.mapper.ProblemListFavoriteMapper;
 import com.example.system.mapper.ProblemListItemMapper;
 import com.example.system.mapper.ProblemListMapper;
 import com.example.system.mapper.ProblemMapper;
+import com.example.system.mapper.ProblemTagMapper;
 import com.example.system.mapper.SubmissionMapper;
+import com.example.system.mapper.TagMapper;
 import com.example.system.mq.EsSyncProducer;
 import com.example.system.service.ProblemListService;
 import org.slf4j.Logger;
@@ -48,6 +52,12 @@ public class ProblemListServiceImpl implements ProblemListService {
 
     @Autowired
     private ProblemListItemMapper problemListItemMapper;
+
+    @Autowired
+    private ProblemTagMapper problemTagMapper;
+
+    @Autowired
+    private TagMapper tagMapper;
 
     @Autowired
     private ProblemListFavoriteMapper problemListFavoriteMapper;
@@ -343,6 +353,9 @@ public class ProblemListServiceImpl implements ProblemListService {
                     .filter(p -> p.getIsDeleted() != Constants.IS_DELETED)
                     .collect(Collectors.toMap(Problem::getId, p -> p));
 
+            // 批量加载标签，避免逐题 N+1 查询
+            Map<String, List<Map<String, Object>>> tagsByProblemId = loadTagsByProblemIds(problemIds);
+
             // 批量查已 AC 状态
             if (userId != null) {
                 List<String> acceptedIds = submissionMapper.selectAcceptedProblemIds(userId, problemIds);
@@ -360,7 +373,17 @@ public class ProblemListServiceImpl implements ProblemListService {
                 Map<String, Object> detail = new LinkedHashMap<>();
                 detail.put("problemId", problem.getId());
                 detail.put("title", problem.getTitle());
+                detail.put("description", problem.getDescription());
+                detail.put("inputDesc", problem.getInputDesc());
+                detail.put("outputDesc", problem.getOutputDesc());
+                detail.put("hint", problem.getHint());
                 detail.put("difficulty", problem.getDifficulty());
+                detail.put("passCount", problem.getPassCount());
+                detail.put("submitCount", problem.getSubmitCount());
+                detail.put("passRate", calcPassRate(problem));
+                detail.put("timeLimit", problem.getTimeLimit());
+                detail.put("memoryLimit", problem.getMemoryLimit());
+                detail.put("tags", tagsByProblemId.getOrDefault(problem.getId(), Collections.emptyList()));
                 detail.put("sortOrder", item.getSortOrder());
                 detail.put("hasSolved", hasSolved);
                 problemDetails.add(detail);
@@ -378,6 +401,44 @@ public class ProblemListServiceImpl implements ProblemListService {
         result.put("problems", problemDetails);
         result.put("progress", progress);
         return result;
+    }
+
+    /**
+     * 批量加载题目标签（返回 id + name 列表，按题目 ID 分组）
+     */
+    private Map<String, List<Map<String, Object>>> loadTagsByProblemIds(List<String> problemIds) {
+        if (problemIds == null || problemIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+
+        List<ProblemTag> problemTags = problemTagMapper.selectByProblemIds(problemIds);
+        if (problemTags == null || problemTags.isEmpty()) {
+            return Collections.emptyMap();
+        }
+
+        Set<String> tagIds = problemTags.stream()
+                .map(ProblemTag::getTagId)
+                .collect(Collectors.toSet());
+        Map<String, Tag> tagMap = tagMapper.selectBatchIds(tagIds).stream()
+                .collect(Collectors.toMap(Tag::getId, tag -> tag));
+
+        return problemTags.stream().collect(Collectors.groupingBy(
+                ProblemTag::getProblemId,
+                Collectors.mapping(pt -> {
+                    Tag tag = tagMap.get(pt.getTagId());
+                    Map<String, Object> tagInfo = new LinkedHashMap<>();
+                    tagInfo.put("id", pt.getTagId());
+                    tagInfo.put("name", tag != null ? tag.getName() : pt.getTagId());
+                    return tagInfo;
+                }, Collectors.toList())));
+    }
+
+    private double calcPassRate(Problem problem) {
+        if (problem.getSubmitCount() == null || problem.getSubmitCount() <= 0) {
+            return 0.0;
+        }
+        double rate = (double) problem.getPassCount() / problem.getSubmitCount() * 100;
+        return Math.round(rate * 10.0) / 10.0;
     }
 
     // ======================== 收藏 ========================

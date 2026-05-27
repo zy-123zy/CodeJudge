@@ -1,6 +1,6 @@
 <template>
   <div class="tag-tree">
-    <div class="tag-category" v-for="(tags, category) in groupedTags" :key="category">
+    <div class="tag-category" v-for="(tags, category) in visibleCategories" :key="category">
       <div class="category-header" @click="toggleCategory(category)">
         <span class="category-icon">{{ expandedCategories.has(category) ? '&#9660;' : '&#9654;' }}</span>
         <span class="category-name">{{ categoryLabel(category) }}</span>
@@ -22,7 +22,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, watch } from 'vue';
+import { ref, reactive, computed, onMounted, watch } from 'vue';
 import { NCheckbox, NCheckboxGroup } from 'naive-ui';
 import { listTags } from '@/api/problem';
 
@@ -36,7 +36,13 @@ const emit = defineEmits<{
 
 const groupedTags = reactive<Record<string, any[]>>({});
 const selectedTags = ref<string[]>([...props.modelValue]);
-const expandedCategories = ref<Set<string>>(new Set(['algorithm', 'difficulty', 'source']));
+const expandedCategories = ref<Set<string>>(new Set(['algorithm', 'source']));
+
+const visibleCategories = computed(() =>
+  Object.fromEntries(
+    Object.entries(groupedTags).filter(([category]) => category !== 'difficulty'),
+  ),
+);
 
 function categoryLabel(category: string) {
   const map: Record<string, string> = {

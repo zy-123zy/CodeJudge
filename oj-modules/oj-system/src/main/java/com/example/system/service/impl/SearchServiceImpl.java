@@ -8,6 +8,7 @@ import co.elastic.clients.elasticsearch._types.query_dsl.Operator;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import co.elastic.clients.elasticsearch._types.query_dsl.RangeQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.TermQuery;
+import co.elastic.clients.elasticsearch._types.query_dsl.WildcardQuery;
 import co.elastic.clients.elasticsearch.core.SearchRequest;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.elasticsearch.core.search.CompletionSuggester;
@@ -62,14 +63,26 @@ public class SearchServiceImpl implements SearchService {
             // 构建 Bool Query
             BoolQuery.Builder boolBuilder = new BoolQuery.Builder();
 
-            // must: 全文搜索 title + description（IK 分词）
+            // 关键词匹配：IK 分词整词优先，同时支持通配符模糊搜索
             if (keyword != null && !keyword.isEmpty()) {
-                boolBuilder.must(Query.of(q -> q
+                String keywordPattern = "*" + escapeWildcard(keyword.trim()) + "*";
+                boolBuilder.should(Query.of(q -> q
                         .multiMatch(mm -> mm
                                 .fields("title", "description")
                                 .query(keyword)
                                 .operator(Operator.And)
                         )));
+                boolBuilder.should(Query.of(q -> q
+                        .wildcard(WildcardQuery.of(w -> w
+                                .field("title")
+                                .value(keywordPattern)
+                                .caseInsensitive(true)))));
+                boolBuilder.should(Query.of(q -> q
+                        .wildcard(WildcardQuery.of(w -> w
+                                .field("description")
+                                .value(keywordPattern)
+                                .caseInsensitive(true)))));
+                boolBuilder.minimumShouldMatch("1");
             }
 
             // filter: 仅搜索公开且未删除的题目
@@ -224,14 +237,26 @@ public class SearchServiceImpl implements SearchService {
             // 构建 Bool Query
             BoolQuery.Builder boolBuilder = new BoolQuery.Builder();
 
-            // must: 全文搜索 name + description（IK 分词）
+            // 关键词匹配：IK 分词整词优先，同时支持通配符模糊搜索
             if (keyword != null && !keyword.isEmpty()) {
-                boolBuilder.must(Query.of(q -> q
+                String keywordPattern = "*" + escapeWildcard(keyword.trim()) + "*";
+                boolBuilder.should(Query.of(q -> q
                         .multiMatch(mm -> mm
                                 .fields("name", "description")
                                 .query(keyword)
                                 .operator(Operator.And)
                         )));
+                boolBuilder.should(Query.of(q -> q
+                        .wildcard(WildcardQuery.of(w -> w
+                                .field("name")
+                                .value(keywordPattern)
+                                .caseInsensitive(true)))));
+                boolBuilder.should(Query.of(q -> q
+                        .wildcard(WildcardQuery.of(w -> w
+                                .field("description")
+                                .value(keywordPattern)
+                                .caseInsensitive(true)))));
+                boolBuilder.minimumShouldMatch("1");
             }
 
             // filter: 仅搜索未删除的题单
@@ -277,6 +302,15 @@ public class SearchServiceImpl implements SearchService {
     }
 
     // ======================== 内部方法 ========================
+
+    /**
+     * 转义通配符查询中的特殊字符，避免用户输入 * ? 影响查询语法
+     */
+    private String escapeWildcard(String keyword) {
+        return keyword.replace("\\", "\\\\")
+                .replace("*", "\\*")
+                .replace("?", "\\?");
+    }
 
     private Map<String, Object> buildEmptyResult(int pageNum, int pageSize) {
         Map<String, Object> result = new LinkedHashMap<>();

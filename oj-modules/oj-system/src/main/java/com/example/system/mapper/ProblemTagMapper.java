@@ -20,6 +20,15 @@ public interface ProblemTagMapper extends BaseMapper<ProblemTag> {
     List<ProblemTag> selectByProblemId(@Param("problemId") String problemId);
 
     /**
+     * 按题目 ID 列表批量查询关联的标签
+     */
+    @Select("<script>"
+            + "SELECT * FROM problem_tag WHERE problem_id IN "
+            + "<foreach collection='problemIds' item='problemId' open='(' separator=',' close=')'>#{problemId}</foreach>"
+            + "</script>")
+    List<ProblemTag> selectByProblemIds(@Param("problemIds") List<String> problemIds);
+
+    /**
      * 按标签 ID 查询关联的题目数
      */
     @Select("SELECT COUNT(*) FROM problem_tag WHERE tag_id = #{tagId}")
