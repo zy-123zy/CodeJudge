@@ -1,8 +1,8 @@
 package com.example.judge.service.impl;
 
-import com.example.api.client.SystemClient;
+import com.example.api.JudgeProblemLookup;
 import com.example.api.dto.ProblemDTO;
-import com.example.judge.mapper.SubmissionMapper;
+import com.example.judge.mapper.JudgeSubmissionMapper;
 import com.github.dockerjava.api.DockerClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,10 +22,10 @@ import static org.mockito.Mockito.*;
 class JudgeServiceImplTest {
 
     @Mock
-    private SubmissionMapper submissionMapper;
+    private JudgeSubmissionMapper submissionMapper;
 
     @Mock
-    private SystemClient systemClient;
+    private JudgeProblemLookup systemClient;
 
     @Mock
     private DockerClient dockerClient;

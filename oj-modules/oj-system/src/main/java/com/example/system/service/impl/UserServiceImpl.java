@@ -2,7 +2,7 @@ package com.example.system.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.example.api.client.JudgeClient;
+import com.example.judge.service.SubmissionQueryService;
 import com.example.api.dto.SubmissionDTO;
 import com.example.common.file.util.OssUtil;
 import com.example.system.dto.LoginResp.UserInfo;
@@ -43,7 +43,7 @@ public class UserServiceImpl implements UserService {
     private ProblemMapper problemMapper;
 
     @Autowired
-    private JudgeClient judgeClient;
+    private SubmissionQueryService judgeClient;
 
     @Override
     public UserInfo getById(String userId) {

@@ -1,5 +1,7 @@
 # Environment
 .env
+oj-local.properties
+archive/h_oj-before-local-migration.sql
 
 # Dependencies
 node_modules/

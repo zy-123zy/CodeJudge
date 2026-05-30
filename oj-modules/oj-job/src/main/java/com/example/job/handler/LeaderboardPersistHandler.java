@@ -36,7 +36,7 @@ public class LeaderboardPersistHandler {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    @XxlJob("leaderboardPersistHandler")
+    @org.springframework.scheduling.annotation.Scheduled(cron = "0 15 * * * *")
     public void execute() {
         log.info("=== 排行榜持久化任务开始 ===");
         int totalPersisted = 0;

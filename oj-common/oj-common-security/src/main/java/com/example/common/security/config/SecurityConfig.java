@@ -1,10 +1,8 @@
 package com.example.common.security.config;
 
-import com.example.common.security.filter.InternalTokenFilter;
 import com.example.common.security.filter.JwtAuthFilter;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -70,19 +68,19 @@ public class SecurityConfig {
                 // 禁用表单登录和 HTTP Basic
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
+                .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, exception) ->
+                        response.sendError(jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED)))
                 // 公开路径
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(AUTH_PUBLIC_PATHS).permitAll()
+                        .requestMatchers(HttpMethod.POST, AUTH_PUBLIC_PATHS).permitAll()
                         .requestMatchers(HttpMethod.GET, GET_PUBLIC_PATHS).permitAll()
                         // 内部接口需内部 Token 鉴权（微服务间 Feign 调用，密钥配在 nacos）
-                        .requestMatchers("/api/internal/**").hasRole("INTERNAL")
+                        .requestMatchers("/api/internal/**").denyAll()
                         .anyRequest().authenticated()
                 )
                 // 注册 JWT 过滤器（在 SecurityContext 就绪之后，鉴权之前执行）
-                .addFilterAfter(jwtAuthFilter, SecurityContextHolderFilter.class)
-                // 注册内部 Token 过滤器（在 JWT 过滤器之前，先校验 X-Internal-Token；
-                // 后 add 的 filter 位置更靠前 → internalTokenFilter 跑在 jwtAuthFilter 前面）
-                .addFilterAfter(internalTokenFilter(), SecurityContextHolderFilter.class);
+                .addFilterAfter(jwtAuthFilter, SecurityContextHolderFilter.class);
+
 
         return http.build();
     }
@@ -91,13 +89,4 @@ public class SecurityConfig {
     public JwtAuthFilter jwtAuthFilter() {
         return new JwtAuthFilter();
     }
-
-    @Bean
-    public InternalTokenFilter internalTokenFilter() {
-        return new InternalTokenFilter(internalToken);
-    }
-
-    @Value("${oj.security.internal-token:hoj-internal-secret-token}")
-    private String internalToken;
-
 }

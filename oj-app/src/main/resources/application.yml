@@ -1,0 +1,12 @@
+server:
+  port: ${OJ_PORT:19201}
+  address: ${OJ_BIND_ADDRESS:127.0.0.1}
+spring:
+  config:
+    import: optional:file:./oj-local.properties
+  application:
+    name: oj-app
+  rabbitmq:
+    listener:
+      simple:
+        acknowledge-mode: manual

@@ -2,7 +2,7 @@ package com.example.judge.ws;
 
 import com.example.common.security.util.JwtUtil;
 import com.example.judge.entity.Submission;
-import com.example.judge.mapper.SubmissionMapper;
+import com.example.judge.mapper.JudgeSubmissionMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,7 +29,7 @@ class JudgeWebSocketHandlerTest {
     private WebSocketSession session;
 
     @Mock
-    private SubmissionMapper submissionMapper;
+    private JudgeSubmissionMapper submissionMapper;
 
     private JudgeWebSocketHandler handler;
 

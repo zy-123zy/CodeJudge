@@ -2,7 +2,7 @@ package com.example.judge.mq;
 
 import com.example.common.core.constant.MqExchange;
 import com.example.judge.entity.Submission;
-import com.example.judge.mapper.SubmissionMapper;
+import com.example.judge.mapper.JudgeSubmissionMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
@@ -26,7 +26,7 @@ public class JudgeDlxConsumer {
     private static final Logger log = LoggerFactory.getLogger(JudgeDlxConsumer.class);
 
     @Autowired
-    private SubmissionMapper submissionMapper;
+    private JudgeSubmissionMapper submissionMapper;
 
     @Autowired(required = false)
     private JudgeConsumer judgeConsumer;

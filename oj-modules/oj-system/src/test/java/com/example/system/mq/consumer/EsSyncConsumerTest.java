@@ -213,4 +213,10 @@ class EsSyncConsumerTest {
         verify(channel).basicAck(1L, false);
         verify(esClient, never()).index(any(IndexRequest.class));
     }
+    @Test
+    void reconciliationDeletesMissingEntities() throws Exception {
+        esSyncConsumer.handleUpdate("problem", "missing-problem");
+        esSyncConsumer.handleUpdate("problem_list", "missing-list");
+        verify(esClient, times(2)).delete(any(DeleteRequest.class));
+    }
 }

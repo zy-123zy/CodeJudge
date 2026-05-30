@@ -1,0 +1,32 @@
+services:
+  mysql:
+    image: mysql:8
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    ports: !override
+      - '127.0.0.1:13306:3306'
+  redis:
+    image: redis:7
+    ports: !override
+      - '127.0.0.1:16379:6379'
+  rabbitmq:
+    ports: !override
+      - '127.0.0.1:15673:5672'
+  elasticsearch:
+    ports: !override
+      - '127.0.0.1:19200:9200'
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.11.0
+    container_name: oj-kibana
+    restart: unless-stopped
+    environment:
+      ELASTICSEARCH_HOSTS: '["http://elasticsearch:9200"]'
+      XPACK_SECURITY_ENABLED: 'false'
+      I18N_LOCALE: zh-CN
+    ports:
+      - '127.0.0.1:15601:5601'
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    networks:
+      - oj-net

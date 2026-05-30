@@ -5,7 +5,7 @@ import com.example.common.core.exception.BusinessException;
 import com.example.common.core.result.R;
 import com.example.api.dto.SubmissionDTO;
 import com.example.judge.entity.Submission;
-import com.example.judge.mapper.SubmissionMapper;
+import com.example.judge.mapper.JudgeSubmissionMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,9 +29,11 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/api/judge/submission")
 public class JudgeResultController {
+    @Autowired
+    private com.example.judge.service.SubmissionQueryService submissionQueryService;
 
     @Autowired
-    private SubmissionMapper submissionMapper;
+    private JudgeSubmissionMapper submissionMapper;
 
     @Value("${oj.security.internal-token:hoj-internal-secret-token}")
     private String internalToken;
@@ -88,20 +90,7 @@ public class JudgeResultController {
             @RequestParam(value = "pageNum", defaultValue = "1") Integer pageNum,
             @RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize) {
         checkAccess(userId, requesterId, internalTokenHeader);
-        int safePageNum = Math.max(pageNum == null ? 1 : pageNum, 1);
-        int safePageSize = Math.min(Math.max(pageSize == null ? Constants.DEFAULT_PAGE_SIZE : pageSize, 1),
-                Constants.MAX_PAGE_SIZE);
-        int offset = (safePageNum - 1) * safePageSize;
-        List<Submission> submissions = submissionMapper.selectByUserIdPaged(userId, status, offset, safePageSize);
-        return submissions.stream().map(s -> SubmissionDTO.builder()
-                .id(s.getId())
-                .problemId(s.getProblemId())
-                .userId(s.getUserId())
-                .language(s.getLanguage())
-                .status(s.getStatus())
-                .timeUsed(s.getTimeUsed())
-                .memoryUsed(s.getMemoryUsed())
-                .build()).collect(Collectors.toList());
+        return submissionQueryService.listUserSubmissions(userId, status, pageNum, pageSize);
     }
 
     /**
@@ -114,7 +103,7 @@ public class JudgeResultController {
             @RequestHeader(value = Constants.HEADER_INTERNAL_TOKEN, required = false) String internalTokenHeader,
             @RequestParam(value = "status", required = false) String status) {
         checkAccess(userId, requesterId, internalTokenHeader);
-        return submissionMapper.countByUserIdFiltered(userId, status);
+        return submissionQueryService.countUserSubmissions(userId, status);
     }
 
     private void checkAccess(String targetUserId, String requesterId, String internalTokenHeader) {

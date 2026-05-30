@@ -31,7 +31,7 @@ public class LeaderboardResetHandler {
     @Autowired
     private LeaderboardPersistHandler persistHandler;
 
-    @XxlJob("leaderboardResetHandler")
+    @org.springframework.scheduling.annotation.Scheduled(cron = "0 55 23 * * *")
     public void execute() {
         log.info("=== 排行榜周期重置任务开始 ===");
         LocalDate today = LocalDate.now();

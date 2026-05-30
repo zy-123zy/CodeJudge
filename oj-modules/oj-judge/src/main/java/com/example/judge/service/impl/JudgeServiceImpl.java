@@ -1,8 +1,8 @@
 package com.example.judge.service.impl;
 
-import com.example.api.client.SystemClient;
+import com.example.api.JudgeProblemLookup;
 import com.example.api.dto.ProblemDTO;
-import com.example.judge.mapper.SubmissionMapper;
+import com.example.judge.mapper.JudgeSubmissionMapper;
 import com.example.judge.sandbox.CppSandbox;
 import com.example.judge.sandbox.DockerSandbox;
 import com.example.judge.sandbox.JavaSandbox;
@@ -27,10 +27,10 @@ public class JudgeServiceImpl implements JudgeService {
     private static final Logger log = LoggerFactory.getLogger(JudgeServiceImpl.class);
 
     @Autowired
-    private SubmissionMapper submissionMapper;
+    private JudgeSubmissionMapper submissionMapper;
 
     @Autowired
-    private SystemClient systemClient;
+    private JudgeProblemLookup systemClient;
 
     @Autowired
     private DockerClient dockerClient;

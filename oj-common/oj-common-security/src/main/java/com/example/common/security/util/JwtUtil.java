@@ -31,7 +31,7 @@ public final class JwtUtil {
     private static final long DEFAULT_EXPIRATION = 24 * 60 * 60 * 1000L;
 
     /** JWT session 版本声明名，用于登出/单端登录时失效旧 Token */
-    private static final String CLAIM_JWT_VERSION = "jwt_version";
+    public static final String CLAIM_JWT_VERSION = "jwt_version";
 
     /** HMAC 签名密钥（volatile 保证 @Value setter 线程安全发布；未注入前为 null） */
     private static volatile SecretKey secretKey = null;

@@ -1,7 +1,7 @@
 package com.example.system.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.example.api.client.JudgeClient;
+import com.example.judge.service.SubmissionQueryService;
 import com.example.api.dto.SubmissionDTO;
 import com.example.common.file.util.OssUtil;
 import com.example.system.dto.LoginResp.UserInfo;
@@ -36,7 +36,7 @@ class UserServiceImplTest {
     private OssUtil ossUtil;
 
     @Mock
-    private JudgeClient judgeClient;
+    private SubmissionQueryService judgeClient;
 
     @InjectMocks
     private UserServiceImpl userService;

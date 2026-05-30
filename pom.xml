@@ -7,7 +7,7 @@
     <modules>
         <module>oj-modules</module>
         <module>oj-common</module>
-        <module>oj-gateway</module>
+        <module>oj-app</module>
         <module>oj-api</module>
     </modules>
 
@@ -51,11 +51,6 @@
         <aliyun-oss.version>3.17.4</aliyun-oss.version>
     </properties>
     <dependencies>
-        <!-- bootstrap 启动器 -->
-        <dependency>
-            <groupId>org.springframework.cloud</groupId>
-            <artifactId>spring-cloud-starter-bootstrap</artifactId>
-        </dependency>
 
         <dependency>
             <groupId>org.projectlombok</groupId>

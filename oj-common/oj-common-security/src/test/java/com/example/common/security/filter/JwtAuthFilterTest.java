@@ -26,9 +26,18 @@ class JwtAuthFilterTest {
     private HttpServletResponse response;
     private FilterChain filterChain;
 
+    private org.springframework.data.redis.core.ValueOperations<String, Object> versions;
+
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
+        var constructor = JwtUtil.class.getDeclaredConstructor();
+        constructor.setAccessible(true);
+        constructor.newInstance().setJwtSecret(java.util.UUID.randomUUID().toString());
         filter = new JwtAuthFilter();
+        var redis = mock(org.springframework.data.redis.core.RedisTemplate.class);
+        versions = mock(org.springframework.data.redis.core.ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(versions);
+        org.springframework.test.util.ReflectionTestUtils.setField(filter, "redisTemplate", redis);
         request = mock(HttpServletRequest.class);
         response = mock(HttpServletResponse.class);
         filterChain = mock(FilterChain.class);
@@ -41,8 +50,52 @@ class JwtAuthFilterTest {
     }
 
     @Test
+    void redisFailureAllowsValidJwt() throws Exception {
+        String token = JwtUtil.generateToken("1001", "user");
+        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(versions.get(anyString())).thenThrow(
+                new org.springframework.data.redis.RedisConnectionFailureException("unavailable"));
+
+        filter.doFilterInternal(request, response, filterChain);
+
+        assertEquals("1001", SecurityContextHolder.getContext().getAuthentication().getPrincipal());
+        verify(filterChain).doFilter(argThat(req ->
+                "1001".equals(((HttpServletRequest) req).getHeader("X-User-Id"))), same(response));
+    }
+
+    @Test
+    void invalidJwtNeverReachesRedisFallback() throws Exception {
+        when(request.getHeader("Authorization")).thenReturn("Bearer invalid.token");
+        when(versions.get(anyString())).thenThrow(
+                new org.springframework.data.redis.RedisConnectionFailureException("unavailable"));
+
+        filter.doFilterInternal(request, response, filterChain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verifyNoInteractions(versions);
+    }
+
+    @Test
+    void missingSessionHasNoIdentity() throws Exception {
+        String token = JwtUtil.generateToken("1001", "user");
+        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        filter.doFilterInternal(request, response, filterChain);
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    @Test
+    void revokedSessionHasNoIdentity() throws Exception {
+        String token = JwtUtil.generateToken("1001", "user");
+        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(versions.get(anyString())).thenReturn("new-session");
+        filter.doFilterInternal(request, response, filterChain);
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    @Test
     void testFilterWithValidToken() throws ServletException, IOException {
         String token = JwtUtil.generateToken("1001", "user");
+        when(versions.get(anyString())).thenReturn(JwtUtil.getJwtVersion(token));
         when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
 
         filter.doFilterInternal(request, response, filterChain);
@@ -52,12 +105,13 @@ class JwtAuthFilterTest {
         assertEquals("1001", auth.getPrincipal());
         assertTrue(auth.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_user")));
-        verify(filterChain).doFilter(request, response);
+        verify(filterChain).doFilter(any(HttpServletRequest.class), same(response));
     }
 
     @Test
     void testFilterWithAdminToken() throws ServletException, IOException {
         String token = JwtUtil.generateToken("2001", "admin");
+        when(versions.get(anyString())).thenReturn(JwtUtil.getJwtVersion(token));
         when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
 
         filter.doFilterInternal(request, response, filterChain);
@@ -77,7 +131,7 @@ class JwtAuthFilterTest {
 
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         assertNull(auth);
-        verify(filterChain).doFilter(request, response);
+        verify(filterChain).doFilter(any(HttpServletRequest.class), same(response));
     }
 
     @Test
@@ -88,7 +142,7 @@ class JwtAuthFilterTest {
 
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         assertNull(auth);
-        verify(filterChain).doFilter(request, response);
+        verify(filterChain).doFilter(any(HttpServletRequest.class), same(response));
     }
 
     @Test
@@ -101,7 +155,7 @@ class JwtAuthFilterTest {
 
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         assertNull(auth);
-        verify(filterChain).doFilter(request, response);
+        verify(filterChain).doFilter(any(HttpServletRequest.class), same(response));
     }
 
     @Test
@@ -113,28 +167,29 @@ class JwtAuthFilterTest {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         // "Bearer" without token should result in trying to parse empty string
         assertNull(auth);
-        verify(filterChain).doFilter(request, response);
+        verify(filterChain).doFilter(any(HttpServletRequest.class), same(response));
     }
 
     @Test
     void testFilterChainAlwaysProceeds() throws ServletException, IOException {
         // Valid token
         String token = JwtUtil.generateToken("1001", "user");
+        when(versions.get(anyString())).thenReturn(JwtUtil.getJwtVersion(token));
         when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
         filter.doFilterInternal(request, response, filterChain);
-        verify(filterChain).doFilter(request, response);
+        verify(filterChain).doFilter(any(HttpServletRequest.class), same(response));
 
         // Invalid token
         reset(filterChain);
         when(request.getHeader("Authorization")).thenReturn("Bearer bad");
         filter.doFilterInternal(request, response, filterChain);
-        verify(filterChain).doFilter(request, response);
+        verify(filterChain).doFilter(any(HttpServletRequest.class), same(response));
 
         // No header
         reset(filterChain);
         when(request.getHeader("Authorization")).thenReturn(null);
         filter.doFilterInternal(request, response, filterChain);
-        verify(filterChain).doFilter(request, response);
+        verify(filterChain).doFilter(any(HttpServletRequest.class), same(response));
     }
 
     @Test
@@ -145,6 +200,6 @@ class JwtAuthFilterTest {
 
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         assertNull(auth);
-        verify(filterChain).doFilter(request, response);
+        verify(filterChain).doFilter(any(HttpServletRequest.class), same(response));
     }
 }

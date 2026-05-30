@@ -3,7 +3,7 @@ package com.example.judge.ws;
 import com.example.common.core.constant.Constants;
 import com.example.common.security.util.JwtUtil;
 import com.example.judge.entity.Submission;
-import com.example.judge.mapper.SubmissionMapper;
+import com.example.judge.mapper.JudgeSubmissionMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,7 +42,7 @@ public class JudgeWebSocketHandler extends TextWebSocketHandler {
     private ObjectMapper objectMapper;
 
     @Autowired
-    private SubmissionMapper submissionMapper;
+    private JudgeSubmissionMapper submissionMapper;
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {

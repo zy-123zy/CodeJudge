@@ -143,7 +143,7 @@ public class EsSyncConsumer {
     /**
      * 处理 update：查询最新信息 → 更新 ES 文档
      */
-    private void handleUpdate(String entityType, String entityId) throws IOException {
+    public void handleUpdate(String entityType, String entityId) throws IOException {
         switch (entityType) {
             case "problem" -> {
                 Problem problem = problemMapper.selectById(entityId);

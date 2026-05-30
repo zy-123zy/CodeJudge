@@ -101,7 +101,7 @@ import MarkdownIt from 'markdown-it';
 import DOMPurify from 'dompurify';
 import MonacoEditor from '@/components/MonacoEditor.vue';
 import JudgeResultPanel from '@/components/JudgeResultPanel.vue';
-import { getProblemDetail } from '@/api/problem';
+import { getProblemById, getProblemDetail } from '@/api/problem';
 import { post } from '@/utils/request';
 import { useUserStore } from '@/store/user';
 import { createJudgeWebSocket } from '@/utils/websocket';
@@ -291,7 +291,18 @@ async function handleSubmit() {
 onMounted(async () => {
   const id = route.params.id as string;
   try {
-    problem.value = await getProblemDetail(id);
+    if (!userStore.isLoggedIn) {
+      problem.value = await getProblemById(id);
+    } else {
+      try {
+        problem.value = await getProblemDetail(id);
+      } catch (error: unknown) {
+        const status = (error as { response?: { status?: number } })?.response?.status;
+        // An expired session should still allow browsing the public problem.
+        if (status !== 401 && status !== 403) throw error;
+        problem.value = await getProblemById(id);
+      }
+    }
   } catch (e: any) {
     message.error(e.message || '加载题目失败');
   } finally {

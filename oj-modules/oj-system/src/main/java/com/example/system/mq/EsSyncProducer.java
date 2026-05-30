@@ -28,22 +28,19 @@ public class EsSyncProducer {
     /** 题目创建 → ES 同步 */
     public void sendProblemCreate(String problemId) {
         Map<String, Object> message = buildMessage("create", "problem", problemId);
-        rabbitTemplate.convertAndSend(MqExchange.TOPIC_EXCHANGE, MqExchange.ROUTING_ES_SYNC_PROBLEM_CREATE, message);
-        log.info("ES同步消息已发送: problem create, id={}", problemId);
+        sendAfterCommit(MqExchange.TOPIC_EXCHANGE, MqExchange.ROUTING_ES_SYNC_PROBLEM_CREATE, message);
     }
 
     /** 题目更新 → ES 同步 */
     public void sendProblemUpdate(String problemId) {
         Map<String, Object> message = buildMessage("update", "problem", problemId);
-        rabbitTemplate.convertAndSend(MqExchange.TOPIC_EXCHANGE, MqExchange.ROUTING_ES_SYNC_PROBLEM_UPDATE, message);
-        log.info("ES同步消息已发送: problem update, id={}", problemId);
+        sendAfterCommit(MqExchange.TOPIC_EXCHANGE, MqExchange.ROUTING_ES_SYNC_PROBLEM_UPDATE, message);
     }
 
     /** 题目删除 → ES 同步 */
     public void sendProblemDelete(String problemId) {
         Map<String, Object> message = buildMessage("delete", "problem", problemId);
-        rabbitTemplate.convertAndSend(MqExchange.TOPIC_EXCHANGE, MqExchange.ROUTING_ES_SYNC_PROBLEM_DELETE, message);
-        log.info("ES同步消息已发送: problem delete, id={}", problemId);
+        sendAfterCommit(MqExchange.TOPIC_EXCHANGE, MqExchange.ROUTING_ES_SYNC_PROBLEM_DELETE, message);
     }
 
     // ======================== ProblemList ========================
@@ -51,25 +48,40 @@ public class EsSyncProducer {
     /** 题单创建 → ES 同步 */
     public void sendProblemListCreate(String listId) {
         Map<String, Object> message = buildMessage("create", "problem_list", listId);
-        rabbitTemplate.convertAndSend(MqExchange.TOPIC_EXCHANGE, MqExchange.ROUTING_ES_SYNC_PROBLEM_LIST_CREATE, message);
-        log.info("ES同步消息已发送: problem_list create, id={}", listId);
+        sendAfterCommit(MqExchange.TOPIC_EXCHANGE, MqExchange.ROUTING_ES_SYNC_PROBLEM_LIST_CREATE, message);
     }
 
     /** 题单更新 → ES 同步 */
     public void sendProblemListUpdate(String listId) {
         Map<String, Object> message = buildMessage("update", "problem_list", listId);
-        rabbitTemplate.convertAndSend(MqExchange.TOPIC_EXCHANGE, MqExchange.ROUTING_ES_SYNC_PROBLEM_LIST_UPDATE, message);
-        log.info("ES同步消息已发送: problem_list update, id={}", listId);
+        sendAfterCommit(MqExchange.TOPIC_EXCHANGE, MqExchange.ROUTING_ES_SYNC_PROBLEM_LIST_UPDATE, message);
     }
 
     /** 题单删除 → ES 同步 */
     public void sendProblemListDelete(String listId) {
         Map<String, Object> message = buildMessage("delete", "problem_list", listId);
-        rabbitTemplate.convertAndSend(MqExchange.TOPIC_EXCHANGE, MqExchange.ROUTING_ES_SYNC_PROBLEM_LIST_DELETE, message);
-        log.info("ES同步消息已发送: problem_list delete, id={}", listId);
+        sendAfterCommit(MqExchange.TOPIC_EXCHANGE, MqExchange.ROUTING_ES_SYNC_PROBLEM_LIST_DELETE, message);
     }
 
     // ======================== 内部方法 ========================
+
+    private void sendAfterCommit(String exchange, String routingKey, Map<String, Object> message) {
+        Runnable send = () -> {
+            rabbitTemplate.convertAndSend(exchange, routingKey, message);
+            log.info("ES 同步消息已发送, routingKey={}, entityId={}", routingKey, message.get("entityId"));
+        };
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            send.run();
+                        }
+                    });
+        } else {
+            send.run();
+        }
+    }
 
     private Map<String, Object> buildMessage(String operation, String entityType, String entityId) {
         Map<String, Object> message = new LinkedHashMap<>();

@@ -177,25 +177,18 @@ h-oj/
 - Elasticsearch 8.x
 - RabbitMQ 3.x
 
-### 后端启动
+### 单体后端启动
 
-```bash
-# 1. 创建数据库
-mysql -u root -p < docs/test-data.sql
-
-# 2. 配置环境变量
-cp .env.example .env
-# 编辑 .env 文件，配置数据库、Redis、ES等连接信息
-
-# 3. Maven 构建
-./mvnw clean package -DskipTests
-
-# 4. 启动服务（按依赖顺序）
-java -jar oj-gateway/target/oj-gateway.jar
-java -jar oj-modules/oj-system/target/oj-system.jar
-java -jar oj-modules/oj-judge/target/oj-judge.jar
-java -jar oj-modules/oj-job/target/oj-job.jar
+```powershell
+Copy-Item .env.example .env
+docker compose up -d --build
+mvn -pl oj-app -am package "-Dmaven.test.skip=true"
+pwsh -File ./start-app-local.ps1
 ```
+
+本地启动脚本按 Compose 的本机端口配置连接 MySQL、Redis、RabbitMQ 和 Elasticsearch。新库启动后可按需导入 `docs/test-data.sql`。该脚本会重置预置记录，请仅用于演示库。
+
+后端由 `oj-app` 进程承载系统、判题、WebSocket 和定时任务，默认监听 `127.0.0.1:19201`。前端开发代理将 `/api` 与 `/ws` 转发到同一地址。
 
 ### 前端启动
 
@@ -225,8 +218,8 @@ bash scripts/setup-judge-docker.sh
 
 启动服务后，访问以下地址查看 Swagger API 文档：
 
-- **系统服务**: http://localhost:8081/swagger-ui.html
-- **判题服务**: http://localhost:8082/swagger-ui.html
+- **系统服务**: http://127.0.0.1:19201/swagger-ui.html
+- **判题服务**: http://127.0.0.1:19201/swagger-ui.html
 
 ## 项目特点
 

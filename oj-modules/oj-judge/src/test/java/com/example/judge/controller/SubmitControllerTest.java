@@ -2,7 +2,7 @@ package com.example.judge.controller;
 
 import com.example.common.core.result.R;
 import com.example.judge.entity.Submission;
-import com.example.judge.mapper.SubmissionMapper;
+import com.example.judge.mapper.JudgeSubmissionMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,7 +26,7 @@ import static org.mockito.Mockito.*;
 class SubmitControllerTest {
 
     @Mock
-    private SubmissionMapper submissionMapper;
+    private JudgeSubmissionMapper submissionMapper;
 
     @Mock
     private RedisTemplate<String, Object> redisTemplate;

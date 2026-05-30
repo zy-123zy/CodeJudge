@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * 提交记录 Mapper（oj-judge 模块本地）
  */
-public interface SubmissionMapper extends BaseMapper<Submission> {
+public interface JudgeSubmissionMapper extends BaseMapper<Submission> {
 
     /**
      * 按用户 ID + 题目 ID 查询提交列表（按时间倒序）

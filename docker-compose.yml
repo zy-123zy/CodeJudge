@@ -14,7 +14,7 @@ services:
       - "3306:3306"
     volumes:
       - mysql-data:/var/lib/mysql
-      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./schema-local.sql:/docker-entrypoint-initdb.d/init.sql
     command: --default-authentication-plugin=mysql_native_password --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
@@ -22,28 +22,6 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
-    networks:
-      - oj-net
-
-  nacos:
-    image: nacos/nacos-server:v2.2.0
-    container_name: oj-nacos
-    restart: unless-stopped
-    environment:
-      MODE: standalone
-      # DEV ONLY — enable auth in production
-      NACOS_AUTH_ENABLE: "${NACOS_AUTH_ENABLE:-true}"
-      NACOS_AUTH_IDENTITY_KEY: ${NACOS_AUTH_IDENTITY_KEY:-nacos}
-      NACOS_AUTH_IDENTITY_VALUE: ${NACOS_AUTH_IDENTITY_VALUE:-nacos}
-      NACOS_AUTH_TOKEN: ${NACOS_AUTH_TOKEN:-SecretKey012345678901234567890123456789012345678901234567890123456789}
-    ports:
-      - "8848:8848"
-      - "9848:9848"
-    volumes:
-      - nacos-data:/home/nacos/data
-    depends_on:
-      mysql:
-        condition: service_healthy
     networks:
       - oj-net
 
@@ -85,6 +63,7 @@ services:
       - oj-net
 
   elasticsearch:
+    pull_policy: build
     build:
       context: ./docker/elasticsearch
     image: oj-elasticsearch:8.11.0
@@ -112,7 +91,6 @@ services:
 
 volumes:
   mysql-data:
-  nacos-data:
   redis-data:
   rabbitmq-data:
   es-data:

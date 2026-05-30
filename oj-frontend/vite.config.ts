@@ -20,12 +20,12 @@ export default defineConfig({
     ],
     proxy: {
       '/api': {
-        target: 'http://localhost:9200',
+        target: 'http://127.0.0.1:19201',
         changeOrigin: true,
         ws: false,
       },
       '/ws': {
-        target: 'http://localhost:9202',
+        target: 'http://127.0.0.1:19201',
         changeOrigin: true,
         ws: true,
       },

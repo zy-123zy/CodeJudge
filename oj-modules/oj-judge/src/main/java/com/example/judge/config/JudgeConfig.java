@@ -6,7 +6,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.github.dockerjava.api.DockerClient;
 import com.github.dockerjava.core.DefaultDockerClientConfig;
 import com.github.dockerjava.core.DockerClientBuilder;
-import com.github.dockerjava.netty.NettyDockerCmdExecFactory;
+import com.github.dockerjava.httpclient5.ApacheDockerHttpClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -67,11 +67,10 @@ public class JudgeConfig {
 
         DefaultDockerClientConfig config = builder.build();
 
-        // 使用 Netty 传输（避免 Jersey 依赖 javax.ws.rs，Spring Boot 3.x 用 Jakarta EE）
-        NettyDockerCmdExecFactory cmdExecFactory = new NettyDockerCmdExecFactory();
+        ApacheDockerHttpClient httpClient = new ApacheDockerHttpClient.Builder().dockerHost(config.getDockerHost()).sslConfig(config.getSSLConfig()).build();
 
         return DockerClientBuilder.getInstance(config)
-                .withDockerCmdExecFactory(cmdExecFactory)
+                .withDockerHttpClient(httpClient)
                 .build();
     }
 

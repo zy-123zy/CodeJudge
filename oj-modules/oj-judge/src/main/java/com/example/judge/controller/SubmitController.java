@@ -5,7 +5,7 @@ import com.example.common.core.constant.MqExchange;
 import com.example.common.core.constant.RedisKey;
 import com.example.common.core.result.R;
 import com.example.judge.entity.Submission;
-import com.example.judge.mapper.SubmissionMapper;
+import com.example.judge.mapper.JudgeSubmissionMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.slf4j.Logger;
@@ -37,7 +37,7 @@ public class SubmitController {
     private static final Duration RATE_LIMIT_TTL = Duration.ofSeconds(5);
 
     @Autowired
-    private SubmissionMapper submissionMapper;
+    private JudgeSubmissionMapper submissionMapper;
 
     @Autowired
     private RedisTemplate<String, Object> redisTemplate;

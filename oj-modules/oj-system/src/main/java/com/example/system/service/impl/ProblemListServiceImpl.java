@@ -89,8 +89,8 @@ public class ProblemListServiceImpl implements ProblemListService {
         String listType = problemList.getType();
         runAfterCommit(() -> {
             evictHotCache(listType);
-            esSyncProducer.sendProblemListCreate(listId);
         });
+        esSyncProducer.sendProblemListCreate(listId);
         return problemList;
     }
 
@@ -121,8 +121,8 @@ public class ProblemListServiceImpl implements ProblemListService {
             if (typeChanged) {
                 evictHotCache(originalType);
             }
-            esSyncProducer.sendProblemListUpdate(id);
         });
+        esSyncProducer.sendProblemListUpdate(id);
         return existing;
     }
 
@@ -145,8 +145,8 @@ public class ProblemListServiceImpl implements ProblemListService {
         String listType = existing.getType();
         runAfterCommit(() -> {
             evictHotCache(listType);
-            esSyncProducer.sendProblemListDelete(id);
         });
+        esSyncProducer.sendProblemListDelete(id);
     }
 
     // ======================== 浏览 ========================
