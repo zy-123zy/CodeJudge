@@ -2,7 +2,7 @@
 
 ## 项目概述
 
-CodeJudge 支持按题目或题单练习算法。选择一道题，阅读输入输出要求，提交 Java、C++ 或 Python 代码，即可查看判题结果。每道题首次通过时计入排行榜。
+CodeJudge 是一个面向秋招项目展示的在线判题平台。系统采用前后端分离架构，提供题库、题单、全文搜索和刷题排行榜。用户可以提交 Java、C++ 或 Python 代码，并实时查看判题结果。
 
 ## 技术栈
 
@@ -29,16 +29,23 @@ CodeJudge 支持按题目或题单练习算法。选择一道题，阅读输入�
 
 ## 模块架构
 
-| 模块 | 职责 |
-| --- | --- |
-| [oj-frontend](oj-frontend) | 题库、题单、代码编辑器和排行榜页面 |
-| [oj-app](oj-app) | 本地统一启动入口，将业务模块装入同一个 Spring Boot 进程 |
-| [oj-gateway](oj-gateway) | 微服务部署时的网关入口 |
-| [oj-api](oj-api) / [oj-common](oj-common) | 跨模块接口、数据对象和公共组件 |
-| [oj-system](oj-modules/oj-system) | 用户、题库、题单和搜索 |
-| [oj-judge](oj-modules/oj-judge) | 接收判题任务，调用 Docker 沙箱并记录结果 |
-| [oj-job](oj-modules/oj-job) | 排行榜归档和定时任务 |
-| [oj-friend](oj-modules/oj-friend) | 好友服务模块 |
+```text
+CodeJudge/
+├── oj-app/             # Spring Boot 本地聚合启动入口
+├── oj-gateway/         # API 网关、JWT 鉴权、路由转发
+├── oj-api/             # OpenFeign 接口及跨模块 DTO
+├── oj-common/          # 统一响应、安全、MyBatis、Redis、MQ、ES 和 OpenAPI
+├── oj-modules/
+│   ├── oj-system/      # 用户、题库、题单、搜索和排行榜
+│   ├── oj-judge/       # 提交、异步判题、Docker 沙箱和 WebSocket 推送
+│   ├── oj-job/         # 排行榜归档和索引对账等定时任务
+│   └── oj-friend/      # 社交模块骨架
+├── oj-frontend/        # Vue 3 应用
+│   └── src/            # API、组件、页面、Pinia 状态和工具函数
+├── docker/             # C++、Java、Python 判题镜像和 Elasticsearch 镜像
+├── scripts/            # 判题镜像及本地环境脚本
+└── docs/               # 需求、审查和部署文档
+```
 
 ## 核心功能
 
@@ -62,8 +69,8 @@ CodeJudge 支持按题目或题单练习算法。选择一道题，阅读输入�
 - **代码提交**: 频率限制、空代码校验、并发控制
 - **Docker沙箱**: 安全隔离执行，超时/内存限制
 - **异步判题**: RabbitMQ消息队列解耦
-- **实时推送**: WebSocket推送判题进度与结果
-- **判题结果**: AC（通过）、WA（答案错误）、RE（运行时错误）、TLE（超时）、MLE（超内存）
+- **实时推送**: WebSocket 推送判题结果
+- **判题结果**: AC（通过）、WA（答案错误）、RE（运行时错误）、TLE（超时）、MLE（超内存）、CE（编译错误）
 
 ### 4. 题单系统
 - **题单CRUD**: 创建、编辑、删除题单
@@ -88,19 +95,32 @@ CodeJudge 支持按题目或题单练习算法。选择一道题，阅读输入�
 
 ## 部署架构
 
-本地模式使用 oj-app，无需单独启动网关或配置 Nacos。Vite 将 /api 和 /ws 请求转发到后端。
+本地开发可通过 Vite 直接访问 oj-app。启用独立网关时，前端的 /api 和 /ws 统一转发到网关。业务模块分开部署时，网关可通过 Nacos 发现服务实例。
 
-```text
-浏览器 → Vite (5173) → oj-app (19201)
-                       ├── MySQL (3306)          业务数据
-                       ├── Redis (16379)         缓存和排名
-                       ├── Elasticsearch (19200) 题目检索
-                       └── RabbitMQ (15673) → 判题消费者 → Docker 沙箱
+```mermaid
+flowchart LR
+    Browser[浏览器] --> Frontend[Vite 或静态资源服务]
+    Frontend --> Gateway[Spring Cloud Gateway]
+    Gateway --> System[oj-system]
+    Gateway --> Judge[oj-judge]
+    Gateway --> Job[oj-job]
+    System --> MySQL[(MySQL)]
+    System --> Redis[(Redis)]
+    System --> ES[(Elasticsearch)]
+    Judge --> MQ[RabbitMQ]
+    MQ --> Worker[判题消费者]
+    Worker --> Docker[Docker 判题沙箱]
+    Worker --> MySQL
+    Worker -. WebSocket 结果 .-> Gateway
+    Job --> MySQL
+    Job --> ES
 ```
+
+本地聚合模式由 oj-app 在同一个 JVM 中加载业务模块。默认前端端口为 5173，后端端口为 19201。MySQL、Redis、Elasticsearch 和 RabbitMQ 分别使用 3306、16379、19200 和 15673。
 
 ## 快速开始
 
-准备 JDK 17、Maven、Node.js 和 Docker。以下命令在 PowerShell 中执行。
+准备 JDK 17、Maven、Node.js 18+ 和 Docker。依赖服务包括 MySQL 8.0、Redis、Elasticsearch 8.x 和 RabbitMQ。以下命令在 PowerShell 中执行。
 
 ```powershell
 git clone https://github.com/zy-123zy/CodeJudge.git
@@ -118,7 +138,7 @@ spring.datasource.username=<数据库账号>
 spring.datasource.password=<数据库密码>
 ```
 
-已有数据库和容器时，用 `docker ps` 确认架构图中的服务端口即可。使用 Compose 中的 MySQL 时，将连接端口改为 13306。
+已有数据库和容器时，用 `docker ps` 确认本地服务端口即可。使用 Compose 中的 MySQL 时，将连接端口改为 13306。
 
 首次初始化空库需自行准备表结构。仓库未附带 Compose 挂载的 schema-local.sql，[演示数据](docs/test-data.sql) 仅适用于已建表的演示库。准备好文件后，可用支持 `!override` 的 Docker Compose 执行 `docker compose up -d --build`。
 
@@ -150,3 +170,21 @@ npm run dev -- --host 127.0.0.1
 bash scripts/setup-judge-docker.sh
 ```
 
+## API 文档
+
+启动 oj-app 后，通过 OpenAPI 查看接口定义。[本地 OpenAPI 文档](http://127.0.0.1:19201/v3/api-docs)
+
+## 项目特点
+
+- **异步判题**。提交接口返回任务 ID，RabbitMQ 派发任务，消费者调用 Docker 沙箱，WebSocket 回传结果。
+- **网关鉴权**。JWT 验签、身份头重写和 Redis 会话版本检查，支持登出和封号后撤销旧 Token。
+- **搜索与一致性**。Elasticsearch 提供全文搜索、高亮和搜索建议，事务提交后发送索引更新消息，定时对账修复索引差异。
+- **沙箱隔离**。支持 Java、C++ 和 Python，配置容器资源限制、禁网和非 root 用户运行。
+
+## 开发约定
+
+- Java 代码按业务模块组织，跨服务调用使用 oj-api 中的接口。
+- 本地凭据通过环境变量或本地配置文件传入。
+- 提交信息可使用 feat、fix、docs 和 refactor 等语义前缀。
+
+本项目供学习和研究使用。感谢参与项目的开发者。
