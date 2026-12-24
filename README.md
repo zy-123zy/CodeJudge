@@ -15,7 +15,6 @@ CodeJudge 支持按题目或题单练习算法。选择一道题，阅读输入�
 - **搜索引擎**: Elasticsearch 8.x（题目全文搜索）
 - **消息队列**: RabbitMQ（异步判题、ES同步）
 - **定时任务**: XXL-JOB（排行榜归档、数据同步）
-- **对象存储**: 阿里云 OSS（用户头像等文件）
 - **Docker**: 判题沙箱运行
 
 ### 前端技术
@@ -151,6 +150,3 @@ npm run dev -- --host 127.0.0.1
 bash scripts/setup-judge-docker.sh
 ```
 
-## 项目来源
-
-项目基于 [h-oj](https://gitee.com/h-hmr/h-oj) 开发，本文档沿用原项目的功能分类，并补充 CodeJudge 的本地运行方式。
